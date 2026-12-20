@@ -3,6 +3,7 @@ import cors from 'cors';
 
 import { ProductsController } from './modules/products/product.controller.js';
 import router from './routes/index.js';
+import globalErrorHandler from './middlewares/globalErrorHander.js';
 
 const app = express();
 app.use(cors());
@@ -18,11 +19,6 @@ app.get('/', (req: Request, res: Response) => {
   });
 });
 
-app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-  res.status(500).json({
-    success: false,
-    message: err.message || 'Something went wrong',
-  })
-})
+app.use(globalErrorHandler);
 
 export default app;
