@@ -1,0 +1,194 @@
+# 06 — API Endpoint Planning
+
+## 1. Conventions
+
+- **Base URL:** `/api/v1`
+- **Auth endpoints (Better Auth):** `/api/auth/*` (mounted separately)
+- **Format:** JSON request/response (except webhook raw body and file upload multipart).
+- **Auth:** cookie-based Better Auth session. Protected endpoints require valid session.
+- **Authorization:** role/ownership/block checks per endpoint.
+
+### Standard success response
+```json
+{
+  "success": true,
+  "message": "Optional human-readable message",
+  "data": {},
+  "meta": { "page": 1, "limit": 20, "total": 0, "totalPages": 0 }
+}
+```
+`meta` only for paginated lists.
+
+### Standard error response
+```json
+{
+  "success": false,
+  "message": "Validation failed",
+  "code": "VALIDATION_ERROR",
+  "errors": [{ "path": "field", "message": "..." }]
+}
+```
+
+### Pagination/query (public product list)
+- `page` (default 1), `limit` (default 20, max 50)
+- `q` (search text)
+- `category` (slug or id)
+- `minPrice`, `maxPrice`
+- `tags` (comma-separated)
+- `sort` (`newest|oldest|price_asc|price_desc|popular|rating`)
+- Server-side only.
+
+## 2. Auth (Better Auth mounted)
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| * | `/api/auth/*` | Better Auth | Sign up, sign in, sign out, session, etc. (handled by Better Auth). |
+
+**Note:** Do not re-implement these in custom controllers. Configure Better Auth to default role=`buyer` and expose required session/user fields.
+
+## 3. Users / profile
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/users/me` | Auth | Get current user profile (session user + business fields). |
+| PATCH | `/api/v1/users/me` | Auth + not blocked | Update own profile (name, image, basic fields). No role/isBlocked. |
+| GET | `/api/v1/users` | Admin | List users (paginated, filters: role, isBlocked, q). |
+| GET | `/api/v1/users/:id` | Admin | Get user detail. |
+| PATCH | `/api/v1/users/:id/block` | Admin | Block user. |
+| PATCH | `/api/v1/users/:id/unblock` | Admin | Unblock user. |
+
+**Decisions:** Profile updates go through API (which may call Better Auth APIs) to keep validation consistent. Role changes are not exposed as generic endpoint (only via seller-application approval / controlled admin bootstrap).
+
+## 4. Categories
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/categories` | Public | List active categories (public). Supports `includeInactive=true` for admin. |
+| GET | `/api/v1/categories/:slug` | Public | Get category by slug. |
+| POST | `/api/v1/categories` | Admin | Create category. |
+| PATCH | `/api/v1/categories/:id` | Admin | Update category. |
+| DELETE | `/api/v1/categories/:id` | Admin | Soft-disable/delete (policy-based; prefer disable). |
+
+## 5. Products
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/products` | Public | List **approved** products with server-side search/filter/sort/pagination. |
+| GET | `/api/v1/products/slug/:slug` | Public | Get approved product detail by slug (no fileStorageKey). |
+| GET | `/api/v1/products/:id` | Public (approved) / Owner/Admin (any) | Get product detail by id (controlled). |
+| GET | `/api/v1/products/:id/recommendations` | Public | Get AI/rule-based related products for a product. |
+| POST | `/api/v1/products` | Seller | Create product (multipart or JSON + upload refs). Forces `pending`. |
+| PATCH | `/api/v1/products/:id` | Seller (owner) | Update own product (allowed fields only). |
+| PATCH | `/api/v1/products/:id/submit` | Seller (owner) | Resubmit rejected/archived product for approval (sets `pending`). |
+| PATCH | `/api/v1/products/:id/archive` | Seller (owner) | Archive own product. |
+| GET | `/api/v1/seller/products` | Seller | List own products (all statuses, paginated). |
+| GET | `/api/v1/admin/products` | Admin | List products by status/filter (moderation queue). |
+| PATCH | `/api/v1/admin/products/:id/approve` | Admin | Approve product. |
+| PATCH | `/api/v1/admin/products/:id/reject` | Admin | Reject product with reason. |
+
+**Decisions:**
+- Public list/detail endpoints always filter `status=approved` server-side.
+- `fileStorageKey` is never selected/returned.
+- Create/update accepts image URLs after upload or uses upload endpoints; file upload is handled separately.
+
+## 6. Uploads
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/uploads/images` | Seller/Admin (as needed) | Upload image to ImgBB; returns public URL. |
+| POST | `/api/v1/uploads/product-file` | Seller | Upload digital product file to private storage; returns server-managed file metadata/key reference token (not raw public key exposure pattern). |
+
+**Decision:** Upload endpoints are server-mediated.
+- **Rationale:** ImgBB/storage credentials stay on API; validates file type/size; prevents client from choosing arbitrary storage keys.
+- **Assumption:** For v1, file is uploaded through API to storage. For large files, switch to presigned direct upload later.
+
+**Response for product-file upload (example):**
+```json
+{ "success": true, "data": { "fileAssetId": "...", "fileName": "...", "fileType": "...", "fileSize": 123 } }
+```
+The API stores the real storage key internally (or in a short-lived upload record). Product creation references the asset/token; service resolves to storage key server-side.
+
+## 7. Seller applications
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/seller-applications` | Buyer | Submit seller application. |
+| GET | `/api/v1/seller-applications/me` | Auth | Get current user's latest/application history. |
+| GET | `/api/v1/admin/seller-applications` | Admin | List applications (filter by status). |
+| GET | `/api/v1/admin/seller-applications/:id` | Admin | Get application detail. |
+| PATCH | `/api/v1/admin/seller-applications/:id/approve` | Admin | Approve application; promote user to seller. |
+| PATCH | `/api/v1/admin/seller-applications/:id/reject` | Admin | Reject application with reason. |
+
+## 8. Orders & payments
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| POST | `/api/v1/orders/checkout` | Auth (buyer/seller-as-buyer) | Create Stripe checkout/payment intent for a product; create pending order. |
+| POST | `/api/v1/orders/webhook/stripe` | Stripe signature (no user session) | Verify Stripe event; mark order paid/failed/refunded. |
+| GET | `/api/v1/orders/me` | Auth | List current user's purchases. |
+| GET | `/api/v1/orders/seller` | Seller | List seller's sales/earnings orders. |
+| GET | `/api/v1/admin/orders` | Admin | List all orders (filters). |
+| GET | `/api/v1/orders/:id` | Auth (owner seller/buyer/admin) | Get order detail. |
+| GET | `/api/v1/orders/:id/download` | Auth (buyer owner, paid) | Get short-lived signed download URL / stream download. |
+
+**Decisions:**
+- Webhook uses raw body and Stripe signature verification.
+- Webhook is idempotent (safe on retries) using Stripe event/payment intent IDs.
+- Commission/earnings computed on server only.
+
+## 9. Reviews
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/products/:productId/reviews` | Public | List visible reviews for a product (paginated). |
+| POST | `/api/v1/products/:productId/reviews` | Auth + verified purchaser | Create review (one per buyer per product). |
+| GET | `/api/v1/reviews/me` | Auth | List my reviews. |
+| PATCH | `/api/v1/admin/reviews/:id/visibility` | Admin | Hide/unhide abusive review (assumption). |
+
+**Decisions:**
+- No public delete/edit in v1 unless confirmed.
+- Review creation validates: paid order exists, buyer is not seller, no existing review.
+
+## 10. Recommendations (AI)
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/recommendations` | Public (or Auth) | Get recommendations. Query: `productId?`, `category?`, `limit?`. |
+| GET | `/api/v1/products/:id/recommendations` | Public | Related products for a specific product (alias). |
+
+**Decision:** Backend builds prompt/context from catalog data, calls AI provider, validates/maps returned IDs to approved products, falls back to rule-based recommendations (same category/tags/popular).
+
+## 11. Admin dashboard aggregates (optional but useful)
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/admin/stats` | Admin | Counts: users, pending applications, pending products, orders, revenue (simple). |
+
+## 12. Health
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| GET | `/api/v1/health` | Public | API health (and optionally DB check in non-public detail). |
+
+## 13. Confirmed vs assumptions
+
+### Confirmed
+- Server-side search/filter/sort/pagination for products.
+- AI recommendations requested through backend.
+- Stripe verification on backend.
+- Private file keys never exposed.
+
+### Assumptions
+- A-1: Checkout uses Stripe Checkout Sessions or PaymentIntents (implementation choice). Checkout Sessions are simpler for v1.
+- A-2: Upload endpoints are API-mediated (not direct-to-ImgBB/S3 from browser).
+- A-3: No cart/multi-item order in v1; one product per checkout (simplifies digital entitlement). 
+- A-4: Review edit/delete by buyer is not offered in v1.
+
+## 14. Unresolved questions
+
+1. Single-product checkout only, or cart with multiple digital products?
+2. Use Stripe Checkout Session (hosted) or embedded Payment Element?
+3. Should download endpoint return signed URL JSON or stream bytes through API?
+4. Do we need invoice/receipt PDF generation?
+5. Should admin have a refund action endpoint that calls Stripe, or only reflect Stripe dashboard refunds via webhook?
+6. Rate limits per endpoint group (auth, checkout, AI, uploads)?
