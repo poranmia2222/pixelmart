@@ -1,10 +1,10 @@
 # 05 — Authentication & Authorization Design
 
-> **Update (2026-12-21):** Auth decision changed to **JWT-based custom auth** (not Better Auth). This document needs a detailed JWT revision before auth implementation. The RBAC/blocked-user rules below remain valid.
+> **Update (2026-12-21):** Auth is implemented with **Better Auth** (Express server integration + Next.js client + MongoDB adapter). The RBAC/blocked-user rules below remain valid. See `docs/00-decision-update-auth.md` for the final decision summary.
 
 ## 1. Goals
 
-- Use JWT-based authentication as the single authentication system.
+- Use Better Auth as the single authentication system.
 - Keep one canonical user record (no duplicates).
 - Enforce role-based access control (RBAC) and blocked-user rules on every protected API action.
 - Make authorization server-side and deny-by-default.

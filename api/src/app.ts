@@ -1,12 +1,29 @@
 import express, { type Request, type Response } from "express";
 import cors from "cors";
+import { toNodeHandler } from "better-auth/node";
 
+import env from "./config/env.js";
+import { getAuth } from "./config/auth.js";
 import router from "./routes/index.js";
 import globalErrorHandler from "./middlewares/globalErrorHandler.js";
 import notFound from "./middlewares/notFound.js";
 
 const app = express();
-app.use(cors());
+
+app.use(
+  cors({
+    origin: env.TRUSTED_ORIGINS,
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  })
+);
+
+// Mount Better Auth handler before body parsing middleware.
+app.all("/api/auth/*splat", (req, res) => {
+  return toNodeHandler(getAuth())(req, res);
+});
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

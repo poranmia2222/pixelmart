@@ -1,6 +1,6 @@
 # 03 — Monorepo Architecture & Folder Structure
 
-> **Update (2026-12-21):** Package manager decision changed to **npm** (not pnpm). Keep the structure guidance, but use npm/npm workspaces and `package-lock.json` where this doc mentions pnpm.
+> **Update (2026-12-21):** Package manager is **npm** (not pnpm). Keep the structure guidance, but use npm/npm workspaces and `package-lock.json` where this doc mentions pnpm. See `docs/00-decision-update-auth.md`.
 
 ## 1. Target repository layout
 

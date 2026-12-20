@@ -1,0 +1,12 @@
+import type { AuthSession, AuthUser } from "../middlewares/requireAuth.js";
+
+declare global {
+  namespace Express {
+    interface Request {
+      authSession?: AuthSession;
+      authUser?: AuthUser;
+    }
+  }
+}
+
+export {};
