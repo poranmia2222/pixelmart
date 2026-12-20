@@ -3,10 +3,31 @@ import { productService } from './product.service.js';
 
 const getAllProducts = async (req: Request, res: Response, next: NextFunction) => {
 
+    const result = await productService.getAllProducts()
+
     try {
         res.status(200).json({
             success: true,
-            data: productService.getAllProducts(),
+            data: result,
+        });
+    }
+    catch (error) {
+        next(error);
+    }
+}
+
+
+const getProductById = async (req: Request, res: Response, next: NextFunction) => {
+
+
+
+    try {
+        const { id } = req.params as { id: string };
+
+        const result = await productService.getProductById(id)
+        res.status(200).json({
+            success: true,
+            data: result,
         });
     }
     catch (error) {
@@ -31,6 +52,7 @@ const createProduct = async (req: Request, res: Response, next: NextFunction) =>
 
 export const ProductsController = {
     getAllProducts,
-    createProduct
+    createProduct,
+    getProductById
 
 }
