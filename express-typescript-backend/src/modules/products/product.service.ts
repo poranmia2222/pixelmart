@@ -1,3 +1,6 @@
+import { IProduct } from "./product.interface.js";
+import { Product } from "./product.model.js";
+
 const getAllProducts = () => {
     const products = [
         {
@@ -14,6 +17,13 @@ const getAllProducts = () => {
     return products;
 }
 
+
+const createProduct =async (payload: IProduct) => {
+const product = await Product.create(payload);
+return product;
+}
+
 export const productService = {
-    getAllProducts
+    getAllProducts,
+    createProduct
 }
