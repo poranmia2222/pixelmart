@@ -17,7 +17,122 @@ export interface Product {
   averageRating?: number;
 }
 
+export interface PaginationMeta {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+}
+
+export interface PaginatedProductsResponse {
+  items: Product[];
+  meta: PaginationMeta;
+}
+
+export interface CategoryOption {
+  _id: string;
+  name: string;
+  slug: string;
+}
+
+export type ProductSortOption =
+  | "newest"
+  | "oldest"
+  | "price_asc"
+  | "price_desc"
+  | "popular"
+  | "rating";
+
+export interface ProductQueryParams {
+  page?: number;
+  limit?: number;
+  q?: string;
+  category?: string;
+  minPrice?: number;
+  maxPrice?: number;
+  tags?: string;
+  sort?: ProductSortOption;
+}
+
+export const EXPLORE_PAGE_SIZE = 12;
+
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
+
+export async function getProductsPage(
+  params: ProductQueryParams = {},
+  signal?: AbortSignal
+): Promise<PaginatedProductsResponse> {
+  const query = new URLSearchParams();
+  const page = Math.max(1, Math.floor(params.page ?? 1));
+  const limit = Math.min(50, Math.max(1, Math.floor(params.limit ?? EXPLORE_PAGE_SIZE)));
+  query.set("page", String(page));
+  query.set("limit", String(limit));
+
+  if (params.q?.trim()) query.set("q", params.q.trim());
+  if (params.category?.trim() && params.category !== "all") {
+    query.set("category", params.category.trim());
+  }
+  if (params.minPrice !== undefined && params.minPrice >= 0) {
+    query.set("minPrice", String(Math.floor(params.minPrice)));
+  }
+  if (params.maxPrice !== undefined && params.maxPrice >= 0) {
+    query.set("maxPrice", String(Math.floor(params.maxPrice)));
+  }
+  if (params.tags?.trim()) query.set("tags", params.tags.trim());
+  if (params.sort) query.set("sort", params.sort);
+
+  const response = await fetch(`${apiUrl}/api/v1/products?${query.toString()}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+    signal,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch products (${response.status})`);
+  }
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: Product[];
+    meta?: PaginationMeta;
+  };
+
+  const items = payload.success && Array.isArray(payload.data) ? payload.data : [];
+  const total = payload.meta?.total ?? items.length;
+  const totalPages = payload.meta?.totalPages ?? Math.ceil(total / limit);
+
+  return {
+    items,
+    meta: {
+      page: payload.meta?.page ?? page,
+      limit: payload.meta?.limit ?? limit,
+      total,
+      totalPages,
+    },
+  };
+}
+
+export async function getCategories(): Promise<CategoryOption[]> {
+  const response = await fetch(`${apiUrl}/api/v1/categories?page=1&limit=50`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+
+  if (!response.ok) {
+    throw new Error(`Failed to fetch categories (${response.status})`);
+  }
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: CategoryOption[];
+  };
+
+  if (!payload.success || !Array.isArray(payload.data)) {
+    return [];
+  }
+
+  return payload.data;
+}
 
 export async function getProducts(): Promise<Product[]> {
   const response = await fetch(`${apiUrl}/api/products`, {
@@ -39,6 +154,16 @@ export async function getProducts(): Promise<Product[]> {
   }
 
   return payload.data;
+}
+
+export function isValidImageUrl(url?: string | null): url is string {
+  if (!url || typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url.trim());
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 export function formatPrice(value?: number): string {

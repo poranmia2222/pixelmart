@@ -1,9 +1,10 @@
 import { Suspense } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeft, ArrowRight, Star } from "lucide-react";
+import { ArrowLeft, Star } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { CheckoutButton } from "@/components/orders/checkout-button";
 import {
   categoryLabel,
   formatPrice,
@@ -135,9 +136,7 @@ async function ProductDetail({
           </div>
 
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            <Button className="flex-1">
-              Buy now <ArrowRight className="size-4" />
-            </Button>
+            <CheckoutButton productId={product._id} className="flex-1" />
             <Button variant="outline" className="flex-1" asChild>
               <Link href="/login">Sign in to purchase</Link>
             </Button>

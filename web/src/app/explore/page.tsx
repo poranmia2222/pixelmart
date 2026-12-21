@@ -1,12 +1,61 @@
 import { Suspense } from "react";
 
 import { ExploreCatalog } from "@/components/explore/explore-catalog";
-import { getProducts, type Product } from "@/lib/products";
+import {
+  EXPLORE_PAGE_SIZE,
+  getCategories,
+  getProductsPage,
+  type CategoryOption,
+  type PaginationMeta,
+  type Product,
+  type ProductSortOption,
+} from "@/lib/products";
+
+const VALID_SORTS: ProductSortOption[] = [
+  "popular",
+  "newest",
+  "oldest",
+  "price_asc",
+  "price_desc",
+  "rating",
+];
+
+const DEFAULT_MAX_PRICE_DOLLARS = 150;
+
+type ExploreSearchParams = {
+  page?: string;
+  q?: string;
+  category?: string;
+  minPrice?: string;
+  maxPrice?: string;
+  tags?: string;
+  sort?: string;
+};
+
+function parsePositiveInt(value: string | undefined, fallback: number): number {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed < 1) return fallback;
+  return parsed;
+}
+
+function parseOptionalDollars(value: string | undefined): number | undefined {
+  if (value === undefined || value.trim() === "") return undefined;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed) || parsed < 0) return undefined;
+  return Math.floor(parsed);
+}
+
+function parseSort(value: string | undefined): ProductSortOption {
+  if (value && VALID_SORTS.includes(value as ProductSortOption)) {
+    return value as ProductSortOption;
+  }
+  return "popular";
+}
 
 export default function ExplorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<ExploreSearchParams>;
 }) {
   return (
     <Suspense fallback={<ExploreSkeleton />}>
@@ -18,24 +67,69 @@ export default function ExplorePage({
 async function ExploreContent({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string }>;
+  searchParams: Promise<ExploreSearchParams>;
 }) {
-  const { category } = await searchParams;
+  const params = await searchParams;
 
-  let products: Product[] = [];
+  const page = parsePositiveInt(params.page, 1);
+  const q = params.q?.trim() ?? "";
+  const category = params.category?.trim() || "all";
+  const minPriceDollars = parseOptionalDollars(params.minPrice);
+  const rawMaxPriceDollars = parseOptionalDollars(params.maxPrice);
+  const maxPriceDollars =
+    rawMaxPriceDollars !== undefined && rawMaxPriceDollars <= DEFAULT_MAX_PRICE_DOLLARS
+      ? rawMaxPriceDollars
+      : DEFAULT_MAX_PRICE_DOLLARS;
+  const sort = parseSort(params.sort);
+  const tags = params.tags?.trim() ?? "";
+
+  const [productsResult, categoriesResult] = await Promise.allSettled([
+    getProductsPage({
+      page,
+      limit: EXPLORE_PAGE_SIZE,
+      q: q || undefined,
+      category: category !== "all" ? category : undefined,
+      minPrice: minPriceDollars !== undefined ? minPriceDollars * 100 : undefined,
+      maxPrice:
+        rawMaxPriceDollars !== undefined ? rawMaxPriceDollars * 100 : undefined,
+      tags: tags || undefined,
+      sort,
+    }),
+    getCategories(),
+  ]);
+
+  let items: Product[] = [];
+  let meta: PaginationMeta = {
+    page,
+    limit: EXPLORE_PAGE_SIZE,
+    total: 0,
+    totalPages: 0,
+  };
   let loadError = false;
 
-  try {
-    products = await getProducts();
-  } catch {
+  if (productsResult.status === "fulfilled") {
+    items = productsResult.value.items;
+    meta = productsResult.value.meta;
+  } else {
     loadError = true;
   }
 
+  const categories: CategoryOption[] =
+    categoriesResult.status === "fulfilled" ? categoriesResult.value : [];
+
   return (
     <ExploreCatalog
-      products={products}
-      initialCategory={category ?? "All products"}
-      loadError={loadError}
+      initialItems={items}
+      initialMeta={meta}
+      categories={categories}
+      initialSearch={q}
+      initialCategory={category}
+      initialMinPrice={minPriceDollars}
+      initialMaxPrice={maxPriceDollars}
+      initialMaxPriceActive={rawMaxPriceDollars !== undefined}
+      initialSort={sort}
+      initialTags={tags}
+      initialLoadError={loadError}
     />
   );
 }
@@ -47,8 +141,8 @@ function ExploreSkeleton() {
       <div className="mt-4 h-5 w-96 animate-pulse rounded bg-zinc-100 dark:bg-zinc-900" />
       <div className="mt-10 grid gap-8 lg:grid-cols-[240px_1fr]">
         <div className="h-96 animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-900" />
-        <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-          {Array.from({ length: 6 }).map((_, index) => (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: EXPLORE_PAGE_SIZE }).map((_, index) => (
             <div
               key={index}
               className="h-80 animate-pulse rounded-2xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900"

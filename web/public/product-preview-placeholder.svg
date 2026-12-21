@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" role="img" aria-labelledby="title description">
+  <title id="title">Product preview unavailable</title>
+  <desc id="description">A neutral PixelMart product preview placeholder</desc>
+  <rect width="800" height="600" fill="#18181b"/>
+  <rect x="238" y="156" width="324" height="288" rx="28" fill="#27272a" stroke="#52525b" stroke-width="8"/>
+  <path d="M320 352l66-72 52 56 38-40 86 56v92H238V352z" fill="#52525b"/>
+  <circle cx="470" cy="236" r="32" fill="#71717a"/>
+  <text x="400" y="494" fill="#a1a1aa" font-family="Arial, sans-serif" font-size="26" text-anchor="middle">Preview unavailable</text>
+</svg>
