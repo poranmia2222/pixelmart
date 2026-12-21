@@ -52,8 +52,13 @@ export function CustomerOrderDetail({
         ) {
           try {
             setGrant(await getDownloadGrant(orderId));
-          } catch {
+          } catch (grantError) {
             setGrant(null);
+            setError(
+              grantError instanceof Error
+                ? grantError.message
+                : "Download authorization is unavailable"
+            );
           }
         }
       } catch (loadError) {

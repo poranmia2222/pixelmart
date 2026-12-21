@@ -41,6 +41,40 @@ export interface DownloadGrant {
   expiresAt: string;
 }
 
+export interface PaginatedOrders {
+  items: OrderDetail[];
+  meta: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
+}
+
+export interface SellerEarningsSummary {
+  currency: string;
+  totalOrders: number;
+  paid: { count: number; grossAmount: number; platformFee: number; sellerEarning: number };
+  partiallyRefunded: {
+    count: number;
+    grossAmount: number;
+    refundedAmount: number;
+    netGrossAmount: number;
+    netPlatformFee: number;
+    netSellerEarning: number;
+  };
+  refunded: { count: number; grossAmount: number; refundedAmount: number };
+  pending: { count: number; grossAmount: number; platformFee: number; sellerEarning: number };
+  failed: { count: number; grossAmount: number };
+  totals: {
+    grossPaidAmount: number;
+    totalRefundedAmount: number;
+    netGrossAmount: number;
+    netPlatformFee: number;
+    netSellerEarning: number;
+  };
+}
+
 async function requestApi<T>(path: string): Promise<T> {
   const response = await fetch(`${apiUrl}${path}`, {
     credentials: "include",
@@ -86,6 +120,104 @@ export async function createCheckout(productId: string): Promise<CheckoutResult>
 
 export async function getOrderDetail(orderId: string): Promise<OrderDetail> {
   return requestApi<OrderDetail>(`/api/v1/orders/${orderId}`);
+}
+
+export async function getMyOrders(
+  page = 1,
+  limit = 20
+): Promise<PaginatedOrders> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const response = await fetch(`${apiUrl}/api/v1/orders/me?${query.toString()}`, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    message?: string;
+    data?: OrderDetail[];
+    meta?: PaginatedOrders["meta"];
+  };
+  if (!response.ok || !payload.success || !Array.isArray(payload.data)) {
+    throw new Error(payload.message || "Could not load orders");
+  }
+  return {
+    items: payload.data,
+    meta:
+      payload.meta ??
+      ({
+        page,
+        limit,
+        total: payload.data.length,
+        totalPages: payload.data.length ? 1 : 0,
+      } as PaginatedOrders["meta"]),
+  };
+}
+
+async function getPaginatedApiOrders(path: string): Promise<PaginatedOrders> {
+  const response = await fetch(`${apiUrl}${path}`, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    message?: string;
+    data?: OrderDetail[];
+    meta?: PaginatedOrders["meta"];
+  };
+  if (!response.ok || !payload.success || !Array.isArray(payload.data) || !payload.meta) {
+    throw new Error(payload.message || "Could not load orders");
+  }
+  return { items: payload.data, meta: payload.meta };
+}
+
+export async function getSellerOrders(
+  page = 1,
+  limit = 20
+): Promise<PaginatedOrders> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  return getPaginatedApiOrders(`/api/v1/seller/orders?${query.toString()}`);
+}
+
+export async function getSellerEarnings(): Promise<SellerEarningsSummary> {
+  return requestApi<SellerEarningsSummary>("/api/v1/seller/earnings");
+}
+
+export async function getAdminOrders(
+  page = 1,
+  limit = 20,
+  filters: { paymentStatus?: string; status?: string } = {}
+): Promise<PaginatedOrders & { items: Array<OrderDetail & { buyerId?: string; sellerId?: string }> }> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (filters.paymentStatus) query.set("paymentStatus", filters.paymentStatus);
+  if (filters.status) query.set("status", filters.status);
+  const response = await fetch(`${apiUrl}/api/v1/admin/orders?${query.toString()}`, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    message?: string;
+    data?: Array<OrderDetail & { buyerId?: string; sellerId?: string }>;
+    meta?: PaginatedOrders["meta"];
+  };
+  if (!response.ok || !payload.success || !Array.isArray(payload.data) || !payload.meta) {
+    throw new Error(payload.message || "Could not load admin orders");
+  }
+  return { items: payload.data, meta: payload.meta };
+}
+
+export async function getAdminOrderDetail(
+  orderId: string
+): Promise<OrderDetail & { buyerId?: string; sellerId?: string }> {
+  return requestApi<OrderDetail & { buyerId?: string; sellerId?: string }>(
+    `/api/v1/admin/orders/${orderId}`
+  );
+}
+
+export async function getOrderBySession(sessionId: string): Promise<OrderDetail> {
+  return requestApi<OrderDetail>(
+    `/api/v1/orders/session/${encodeURIComponent(sessionId)}`
+  );
 }
 
 export async function getDownloadGrant(orderId: string): Promise<DownloadGrant> {
