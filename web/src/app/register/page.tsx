@@ -2,40 +2,84 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
+import { ArrowRight, Check, Upload } from "lucide-react";
+
 import { signUp } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+  AuthDivider,
+  AuthFormPanel,
+  AuthShell,
+  GoogleButton,
+  MarketingPanel,
+} from "@/components/auth/auth-layout";
+
+const PASSWORD_RULES = [
+  { label: "Minimum 8 characters", test: (value: string) => value.length >= 8 },
+  {
+    label: "Includes uppercase and lowercase letters",
+    test: (value: string) => /[a-z]/.test(value) && /[A-Z]/.test(value),
+  },
+];
 
 export default function RegisterPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+
+  const handlePhoto = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0] ?? null;
+    if (!file) return;
+
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setError("Profile photo must be a PNG or JPG image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > 2 * 1024 * 1024) {
+      setError("Profile photo must be 2 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+
+    setError(null);
+    setPhoto(file);
+  };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setNotice(null);
 
-    if (!name.trim() || !email.trim() || !password) {
-      setError("Name, email, and password are required.");
+    if (!name.trim() || !email.trim() || !password || !confirmPassword) {
+      setError("All fields are required.");
       return;
     }
 
-    if (password.length < 8) {
-      setError("Password must be at least 8 characters long.");
+    if (!PASSWORD_RULES.every((rule) => rule.test(password))) {
+      setError("Password must meet the requirements listed below.");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+
+    if (!agreed) {
+      setError("Please agree to the Terms & Conditions and Privacy Policy.");
       return;
     }
 
@@ -63,79 +107,189 @@ export default function RegisterPage() {
   };
 
   return (
-    <main className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-10">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Create your account</CardTitle>
-          <CardDescription>
-            Join PixelMart as a buyer. Seller access can be requested later.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {error ? (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            ) : null}
+    <AuthShell>
+      <div className="mx-auto grid w-full max-w-7xl lg:grid-cols-2">
+        <AuthFormPanel>
+          <h1 className="text-3xl font-semibold tracking-tight text-zinc-950 sm:text-4xl dark:text-zinc-50">
+            Create your account
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
+            Join creators and product teams building on PixelMart.
+          </p>
 
-            <div className="space-y-2">
-              <Label htmlFor="name">Name</Label>
-              <Input
-                id="name"
-                name="name"
-                type="text"
-                autoComplete="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-                required
-              />
-            </div>
+          <div className="mt-8 space-y-6">
+            <GoogleButton
+              onClick={() =>
+                setNotice(
+                  "Google sign-in is not configured for this deployment yet. Use email instead."
+                )
+              }
+            />
 
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-              />
-            </div>
+            <AuthDivider label="or register with email" />
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="At least 8 characters"
-                required
-                minLength={8}
-              />
-            </div>
+            <form className="space-y-5" onSubmit={handleSubmit}>
+              {error ? (
+                <Alert variant="destructive">
+                  <AlertDescription>{error}</AlertDescription>
+                </Alert>
+              ) : null}
 
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? "Creating account..." : "Create account"}
-            </Button>
-          </form>
-        </CardContent>
-        <CardFooter className="justify-center">
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+              {notice ? (
+                <Alert>
+                  <AlertDescription>{notice}</AlertDescription>
+                </Alert>
+              ) : null}
+
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p className="text-sm font-medium text-zinc-900 dark:text-zinc-100">
+                    Profile photo (optional)
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-400">
+                    {photo ? photo.name : "PNG or JPG up to 2 MB"}
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-zinc-200 px-3 py-2 text-xs font-semibold text-zinc-700 transition hover:border-zinc-400 dark:border-zinc-800 dark:text-zinc-300">
+                  <Upload className="size-3.5" />
+                  Upload
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg"
+                    onChange={handlePhoto}
+                    className="sr-only"
+                    aria-label="Upload profile photo"
+                  />
+                </label>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  name="name"
+                  type="text"
+                  autoComplete="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Maya Lin"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="email">Email address</Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="maya@studio.co"
+                  required
+                />
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                  id="password"
+                  name="password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Create a password"
+                  required
+                />
+                <ul className="mt-3 space-y-2">
+                  {PASSWORD_RULES.map((rule) => {
+                    const met = rule.test(password);
+                    return (
+                      <li
+                        key={rule.label}
+                        className={`flex items-center gap-2 text-xs ${met ? "text-emerald-600 dark:text-emerald-400" : "text-zinc-400"}`}
+                      >
+                        <span
+                          className={`flex size-4 items-center justify-center rounded-full border ${met ? "border-emerald-500 bg-emerald-500 text-white" : "border-zinc-300 dark:border-zinc-700"}`}
+                        >
+                          {met ? <Check className="size-3" /> : null}
+                        </span>
+                        {rule.label}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="confirmPassword">Confirm password</Label>
+                <Input
+                  id="confirmPassword"
+                  name="confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="Re-enter your password"
+                  required
+                />
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <input
+                  type="checkbox"
+                  checked={agreed}
+                  onChange={(e) => setAgreed(e.target.checked)}
+                  aria-label="Agree to terms and privacy policy"
+                  className="mt-0.5 size-4 shrink-0 accent-indigo-600"
+                />
+                <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
+                  I agree to the{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNotice("Terms & Conditions page is coming soon.")
+                    }
+                    className="font-medium text-indigo-600 underline dark:text-indigo-400"
+                  >
+                    Terms &amp; Conditions
+                  </button>{" "}
+                  and{" "}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setNotice("Privacy Policy page is coming soon.")
+                    }
+                    className="font-medium text-indigo-600 underline dark:text-indigo-400"
+                  >
+                    Privacy Policy
+                  </button>
+                  .
+                </p>
+              </div>
+
+              <Button type="submit" className="h-12 w-full" disabled={isLoading}>
+                {isLoading ? "Creating account..." : "Create Account"}
+                {!isLoading ? <ArrowRight className="size-4" /> : null}
+              </Button>
+            </form>
+          </div>
+
+          <p className="mt-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
             Already have an account?{" "}
-            <Link href="/login" className="font-medium text-zinc-950 underline underline-offset-4 dark:text-zinc-50">
-              Sign in
+            <Link
+              href="/login"
+              className="font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
+            >
+              sign in
             </Link>
           </p>
-        </CardFooter>
-      </Card>
-    </main>
+        </AuthFormPanel>
+
+        <MarketingPanel variant="signup" />
+      </div>
+    </AuthShell>
   );
 }
