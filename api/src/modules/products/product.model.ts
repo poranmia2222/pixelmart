@@ -1,5 +1,5 @@
 
-import mongoose, { Schema, model, models } from "mongoose";
+import mongoose, { Schema } from "mongoose";
 import { IProduct } from "./product.interface.js";
 
 const productSchema = new Schema<IProduct>(
@@ -128,4 +128,6 @@ productSchema.index({
   tags: "text",
 });
 
-export const Product = mongoose.model<IProduct>("Product", productSchema);
+export const Product =
+  (mongoose.models.Product as mongoose.Model<IProduct>) ||
+  mongoose.model<IProduct>("Product", productSchema);

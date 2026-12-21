@@ -29,6 +29,10 @@ app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/v1", router);
 
+// Category endpoints are also available at /api/categories for compatibility
+// with the Category module API specification.
+app.use("/api", router);
+
 app.get("/", (_req: Request, res: Response) => {
   res.status(200).json({
     success: true,

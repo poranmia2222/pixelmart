@@ -5,6 +5,11 @@ declare global {
     interface Request {
       authSession?: AuthSession;
       authUser?: AuthUser;
+      validatedQuery?: {
+        page?: number;
+        limit?: number;
+        name?: string;
+      };
     }
   }
 }
