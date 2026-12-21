@@ -324,7 +324,7 @@ export function MarketplaceShowcase({
                 Featured creators
               </h2>
               <Link
-                href="/register"
+                href="/become-a-seller"
                 className="inline-flex items-center gap-1 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
               >
                 Join as creator

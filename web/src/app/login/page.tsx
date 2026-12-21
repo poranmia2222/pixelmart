@@ -37,13 +37,19 @@ export default function LoginPage() {
       return;
     }
 
+    const requested = new URLSearchParams(window.location.search).get("redirect");
+    const redirectTo =
+      requested && requested.startsWith("/") && !requested.startsWith("//")
+        ? requested
+        : "/dashboard";
+
     setIsLoading(true);
     try {
       const result = await signIn.email({
         email: email.trim(),
         password,
         rememberMe: remember,
-        callbackURL: "/dashboard",
+        callbackURL: redirectTo,
       });
 
       if (result.error) {
@@ -51,7 +57,7 @@ export default function LoginPage() {
         return;
       }
 
-      router.push("/dashboard");
+      router.push(redirectTo);
       router.refresh();
     } catch {
       setError("Sign in failed. Please try again.");

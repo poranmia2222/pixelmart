@@ -13,7 +13,7 @@ const FOOTER_COLUMNS = [
   {
     title: "Creators & Accounts",
     links: [
-      { label: "Become a Seller", href: "/register" },
+      { label: "Become a Seller", href: "/become-a-seller" },
       { label: "Buyer Dashboard", href: "/dashboard" },
       { label: "Seller Studio", href: "/dashboard" },
       { label: "Admin Console", href: "/dashboard" },

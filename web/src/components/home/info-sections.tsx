@@ -190,7 +190,7 @@ export function InfoSections() {
 
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row">
               <Link
-                href="/register"
+                href="/become-a-seller"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-zinc-200"
               >
                 Apply to Sell <ArrowRight className="size-4" />

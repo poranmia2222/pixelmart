@@ -10,7 +10,7 @@ const NAV_LINKS = [
   { label: "Explore", href: "/explore" },
   { label: "Templates", href: "/explore?category=Website%20Template" },
   { label: "Source Code", href: "/explore?category=Source%20Code" },
-  { label: "Become a Seller", href: "/register" },
+  { label: "Become a Seller", href: "/become-a-seller" },
 ];
 
 const AUTH_ROUTES = ["/login", "/register", "/forgot-password"];
@@ -66,7 +66,7 @@ export function AuthNav() {
                 {session.user.email}
               </span>
               <Button size="sm" asChild>
-                <Link href="/dashboard">Start Selling</Link>
+                <Link href="/become-a-seller">Start Selling</Link>
               </Button>
               <Button variant="ghost" size="sm" onClick={handleSignOut}>
                 Sign out
@@ -78,7 +78,7 @@ export function AuthNav() {
                 <Link href="/login">Sign In</Link>
               </Button>
               <Button size="sm" asChild>
-                <Link href="/register">Start Selling</Link>
+                <Link href="/become-a-seller">Start Selling</Link>
               </Button>
             </>
           )}
