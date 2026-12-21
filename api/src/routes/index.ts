@@ -1,5 +1,9 @@
 import { Router } from "express";
-import { ProductRoutes } from "../modules/products/product.route.js";
+import {
+  AdminProductRoutes,
+  ProductRoutes,
+  SellerProductRoutes,
+} from "../modules/products/product.route.js";
 import { AuthRoutes } from "../modules/auth/auth.route.js";
 import { CategoryRoutes } from "../modules/categories/category.route.js";
 import { SellerApplicationRoutes } from "../modules/seller-applications/sellerApplication.route.js";
@@ -10,6 +14,14 @@ const moduleRoutes = [
   {
     path: "/products",
     route: ProductRoutes,
+  },
+  {
+    path: "/seller/products",
+    route: SellerProductRoutes,
+  },
+  {
+    path: "/admin/products",
+    route: AdminProductRoutes,
   },
   {
     path: "/auth",

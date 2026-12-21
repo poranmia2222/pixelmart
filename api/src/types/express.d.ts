@@ -11,7 +11,12 @@ declare global {
         name?: string;
         q?: string;
         search?: string;
-        status?: "pending" | "approved" | "rejected";
+        status?: string;
+        category?: string;
+        minPrice?: number;
+        maxPrice?: number;
+        tags?: string;
+        sort?: "newest" | "oldest" | "price_asc" | "price_desc" | "popular" | "rating";
       };
     }
   }

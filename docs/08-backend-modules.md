@@ -85,7 +85,8 @@ Not every module needs a model (e.g., recommendations, uploads orchestration).
 - **Collection:** `products`.
 - **Responsibility:** Seller product CRUD, admin moderation, public catalog/detail.
 - **Key rules:** force pending on create; seller ownership checks; approved-only public queries; never expose `fileStorageKey`; server-side search/filter/sort/pagination.
-- **Current:** basic scaffold exists (getAll, getById, create). Needs major rework.
+- **Implemented:** seller/admin/public routers, seller-owned updates, soft archive, submit-for-review, admin approve/reject/archive, status filters, and duplicate-slug protection.
+- **State policy:** create -> pending; pending -> approved/rejected; rejected/archived -> pending via resubmit; editing an approved product returns it to pending; approved/rejected cannot be re-reviewed until resubmitted.
 
 ### 5.5 Seller applications module
 - **Collection:** `sellerApplications`.

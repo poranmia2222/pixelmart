@@ -40,7 +40,7 @@ const listSellerApplications = async (req: Request, res: Response) => {
     page: Number(validated.page ?? req.query.page ?? 1),
     limit: Number(validated.limit ?? req.query.limit ?? 20),
     status:
-      validated.status ??
+      (validated.status as "pending" | "approved" | "rejected" | undefined) ??
       (typeof req.query.status === "string"
         ? (req.query.status as "pending" | "approved" | "rejected")
         : undefined),

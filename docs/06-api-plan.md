@@ -73,23 +73,31 @@
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/products` | Public | List **approved** products with server-side search/filter/sort/pagination. |
-| GET | `/api/v1/products/slug/:slug` | Public | Get approved product detail by slug (no fileStorageKey). |
-| GET | `/api/v1/products/:id` | Public (approved) / Owner/Admin (any) | Get product detail by id (controlled). |
-| GET | `/api/v1/products/:id/recommendations` | Public | Get AI/rule-based related products for a product. |
-| POST | `/api/v1/products` | Seller | Create product (multipart or JSON + upload refs). Forces `pending`. |
-| PATCH | `/api/v1/products/:id` | Seller (owner) | Update own product (allowed fields only). |
-| PATCH | `/api/v1/products/:id/submit` | Seller (owner) | Resubmit rejected/archived product for approval (sets `pending`). |
-| PATCH | `/api/v1/products/:id/archive` | Seller (owner) | Archive own product. |
+| GET | `/api/v1/products` | Public | List approved products with `q`, `category`, `minPrice`, `maxPrice`, `tags`, `sort`, `page`, `limit`. |
+| GET | `/api/v1/products/slug/:slug` | Public | Get approved product detail by slug. |
+| GET | `/api/v1/products/:id` | Public/owner/admin | Approved products are public; owner/admin may read any status. |
+| POST | `/api/v1/products` | Seller | Create product; server sets sellerId, slug, and `pending` status. |
+| PATCH | `/api/v1/products/:id` | Seller owner | Update own product; editing an approved product returns it to `pending`. |
+| PATCH | `/api/v1/products/:id/submit` | Seller owner | Move rejected/archived product back to `pending`. |
+| PATCH | `/api/v1/products/:id/archive` | Seller owner | Soft-archive own product. |
+| DELETE | `/api/v1/products/:id` | Seller owner | Alias for soft-archive; no hard delete while orders/reviews are planned. |
 | GET | `/api/v1/seller/products` | Seller | List own products (all statuses, paginated). |
-| GET | `/api/v1/admin/products` | Admin | List products by status/filter (moderation queue). |
-| PATCH | `/api/v1/admin/products/:id/approve` | Admin | Approve product. |
-| PATCH | `/api/v1/admin/products/:id/reject` | Admin | Reject product with reason. |
+| GET | `/api/v1/seller/products/:id` | Seller | Get own product detail in any status. |
+| GET | `/api/v1/admin/products` | Admin | List all products with status/filter/sort/pagination. |
+| GET | `/api/v1/admin/products/pending` | Admin | Pending moderation queue. |
+| GET | `/api/v1/admin/products/:id` | Admin | Get any product detail. |
+| PATCH | `/api/v1/admin/products/:id/approve` | Admin | Pending -> approved. |
+| PATCH | `/api/v1/admin/products/:id/reject` | Admin | Pending -> rejected; reason required. |
+| PATCH | `/api/v1/admin/products/:id/archive` | Admin | Archive any non-archived product. |
 
-**Decisions:**
+**Decisions (implemented):**
 - Public list/detail endpoints always filter `status=approved` server-side.
-- `fileStorageKey` is never selected/returned.
-- Create/update accepts image URLs after upload or uses upload endpoints; file upload is handled separately.
+- `fileStorageKey` is never selected or returned in any product API response.
+- Seller identity comes from the Better Auth session; `userId`, `sellerId`, `role`, `status`, counters, and review metadata are never accepted from request bodies.
+- Slugs are generated server-side from product names and are unique.
+- Prices are integer minor units (cents).
+- File uploads remain a separate concern; product endpoints accept server-managed upload references.
+- `GET /api/v1/products/:id/recommendations` is not implemented in Phase 5.
 
 ## 6. Uploads
 
