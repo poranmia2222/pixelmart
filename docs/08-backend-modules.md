@@ -91,6 +91,8 @@ Not every module needs a model (e.g., recommendations, uploads orchestration).
 - **Collection:** `sellerApplications`.
 - **Responsibility:** Buyer apply, admin review/approve/reject.
 - **Rules:** one pending application max; role transition on approval; record reviewer/reason.
+- **Reapply policy:** rejected buyers may submit a new application. Only pending applications are unique per buyer, and every `storeSlug` remains globally reserved, so a reapplication must use a different store name.
+- **Consistency:** approval atomically claims a pending application before updating the Better Auth user role; if the role update fails outside a transaction, the application is rolled back to `pending`.
 
 ### 5.6 Orders module
 - **Collection:** `orders`.

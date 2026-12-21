@@ -31,6 +31,10 @@ export type AuthContext = {
 export const getAuthContext = async (req: Request): Promise<AuthContext | null> => {
   const session = await getAuth().api.getSession({
     headers: fromNodeHeaders(req.headers),
+    // Roles can be changed server-side (for example, buyer -> seller on
+    // application approval). Bypass Better Auth's cookie cache so middleware
+    // always sees the current role from the canonical user record.
+    query: { disableCookieCache: true },
   });
 
   if (!session) return null;

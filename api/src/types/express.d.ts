@@ -9,6 +9,9 @@ declare global {
         page?: number;
         limit?: number;
         name?: string;
+        q?: string;
+        search?: string;
+        status?: "pending" | "approved" | "rejected";
       };
     }
   }
