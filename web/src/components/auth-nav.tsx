@@ -20,7 +20,7 @@ export function AuthNav() {
   const pathname = usePathname();
   const { data: session, isPending } = useSession();
 
-  if (AUTH_ROUTES.includes(pathname)) {
+  if (AUTH_ROUTES.includes(pathname) || pathname.startsWith("/admin")) {
     return null;
   }
 
