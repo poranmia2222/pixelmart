@@ -1,6 +1,11 @@
 import type { Types } from "mongoose";
 
-export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
+export type PaymentStatus =
+  | "pending"
+  | "paid"
+  | "partially_refunded"
+  | "failed"
+  | "refunded";
 export type OrderStatus = "pending" | "completed" | "cancelled" | "refunded";
 
 export interface IOrderItem {
@@ -20,13 +25,18 @@ export interface IOrder {
   items: IOrderItem[];
   subtotal: number;
   totalAmount: number;
+  platformFee: number;
+  sellerEarning: number;
+  refundedAmount: number;
   currency: string;
   paymentStatus: PaymentStatus;
   orderStatus: OrderStatus;
   stripeCheckoutSessionId?: string;
   stripePaymentIntentId?: string;
+  stripeChargeId?: string;
   paidAt?: Date;
   failedAt?: Date;
+  partialRefundedAt?: Date;
   refundedAt?: Date;
   failureReason?: string;
   createdAt?: Date;

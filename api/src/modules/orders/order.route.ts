@@ -2,13 +2,17 @@ import { Router } from "express";
 
 import requireAuth from "../../middlewares/requireAuth.js";
 import requireNotBlocked from "../../middlewares/requireNotBlocked.js";
+import requireRole from "../../middlewares/requireRole.js";
 import validateRequest from "../../middlewares/validateRequest.js";
 import { OrdersController } from "./order.controller.js";
 import {
+  adminListOrdersQuerySchema,
   createCheckoutSchema,
   downloadFileQuerySchema,
   listOrdersQuerySchema,
   orderIdParamSchema,
+  sellerListOrdersQuerySchema,
+  sessionIdParamSchema,
 } from "./order.validation.js";
 
 const router = Router();
@@ -30,6 +34,14 @@ router.get(
   requireNotBlocked,
   validateRequest(listOrdersQuerySchema),
   OrdersController.listMyOrders
+);
+
+router.get(
+  "/session/:sessionId",
+  requireAuth,
+  requireNotBlocked,
+  validateRequest(sessionIdParamSchema),
+  OrdersController.getOrderBySessionId
 );
 
 router.get(
@@ -66,3 +78,46 @@ router.get(
 );
 
 export const OrderRoutes = router;
+
+const sellerRouter = Router();
+
+sellerRouter.get(
+  "/orders",
+  requireAuth,
+  requireNotBlocked,
+  requireRole("seller"),
+  validateRequest(sellerListOrdersQuerySchema),
+  OrdersController.listSellerOrders
+);
+
+sellerRouter.get(
+  "/earnings",
+  requireAuth,
+  requireNotBlocked,
+  requireRole("seller"),
+  OrdersController.getSellerEarnings
+);
+
+export const SellerOrderRoutes = sellerRouter;
+
+const adminRouter = Router();
+
+adminRouter.get(
+  "/",
+  requireAuth,
+  requireNotBlocked,
+  requireRole("admin"),
+  validateRequest(adminListOrdersQuerySchema),
+  OrdersController.listAdminOrders
+);
+
+adminRouter.get(
+  "/:id",
+  requireAuth,
+  requireNotBlocked,
+  requireRole("admin"),
+  validateRequest(orderIdParamSchema),
+  OrdersController.getAdminOrderById
+);
+
+export const AdminOrderRoutes = adminRouter;

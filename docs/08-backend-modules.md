@@ -98,9 +98,9 @@ Not every module needs a model (e.g., recommendations, uploads orchestration).
 ### 5.6 Orders module
 - **Collections:** `orders`, `stripeWebhookEvents`.
 - **Responsibility:** Checkout initiation, Stripe webhook processing, order queries, download entitlement.
-- **Implemented rules:** server-side amount calculation from approved products, strict checkout body, owner-only order reads, guarded status transitions, idempotent webhook event claims, paid-only signed download grants.
-- **Stripe boundary:** `lib/stripe.ts` owns SDK client creation, Checkout Session creation, and signature verification; order business rules remain in `modules/orders/order.service.ts`.
-- **Not implemented:** seller/admin order reporting, commission payouts, live storage driver for file bytes.
+- **Implemented rules:** server-side amount calculation from approved products, strict checkout body, 10%/90% `platformFee`/`sellerEarning` integer split, owner-only order and session lookups, seller-isolated orders/earnings, admin order oversight, Stripe amount/currency/identity verification, guarded status transitions (including partial vs full refunds and `totalSales` increment/decrement guards), concurrency-safe idempotent webhook event claims, async payment events, and paid/partially-refunded buyer-bound signed download grants.
+- **Stripe boundary:** `lib/stripe.ts` owns SDK client creation, Checkout Session creation (with `idempotencyKey`), and static `Stripe.webhooks.constructEvent()` signature verification; order business rules remain in `modules/orders/order.service.ts`.
+- **Not implemented:** commission payouts (Stripe Connect), live S3/R2 storage driver for file bytes (`503 STORAGE_NOT_CONFIGURED`).
 
 ### 5.7 Reviews module
 - **Collection:** `reviews`.

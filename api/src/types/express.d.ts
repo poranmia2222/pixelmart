@@ -13,6 +13,9 @@ declare global {
         search?: string;
         status?: string;
         paymentStatus?: string;
+        buyerId?: string;
+        sellerId?: string;
+        productId?: string;
         category?: string;
         minPrice?: number;
         maxPrice?: number;

@@ -134,22 +134,30 @@ The API stores the real storage key internally (or in a short-lived upload recor
 | POST | `/api/v1/orders/checkout` | Auth, not blocked | Create a pending order and Stripe Checkout Session for one approved product. |
 | POST | `/api/v1/orders/webhook/stripe` | Stripe signature only | Verify raw webhook body; mark order paid/failed/refunded idempotently. |
 | GET | `/api/v1/orders/me` | Auth, not blocked | List the current buyer's orders; filter by `paymentStatus`/`status`, paginate/sort. |
+| GET | `/api/v1/orders/session/:sessionId` | Auth, not blocked | Buyer-owned order & payment status lookup by Stripe Checkout Session ID. |
 | GET | `/api/v1/orders/:id` | Auth, not blocked | Buyer-owned order detail. Other users receive 404. |
 | GET | `/api/v1/orders/:id/status` | Auth, not blocked | Buyer-owned payment/order status only. |
-| GET | `/api/v1/orders/:id/download` | Auth, paid owner | Return a short-lived signed API download grant for the purchased product. |
-| GET | `/api/v1/orders/:id/download/file` | Auth, paid owner + valid token | Resolve the private download URL once storage is configured. |
+| GET | `/api/v1/orders/:id/download` | Auth, paid/partially_refunded owner | Return a short-lived signed API download grant for the purchased product. |
+| GET | `/api/v1/orders/:id/download/file` | Auth, paid/partially_refunded owner + valid token | Resolve the private download URL once storage is configured (currently returns `503 STORAGE_NOT_CONFIGURED`). |
+| GET | `/api/v1/seller/orders` | Seller | List orders belonging to the authenticated seller; filter by `paymentStatus`, `status`, `productId`, `q`, paginate/sort. |
+| GET | `/api/v1/seller/earnings` | Seller | Earnings summary scoped to the authenticated seller, separating paid, partially refunded, refunded, pending, and failed orders. |
+| GET | `/api/v1/admin/orders` | Admin | List all orders with `paymentStatus`, `status`, `buyerId`, `sellerId`, `productId`, `q`, paginate/sort. |
+| GET | `/api/v1/admin/orders/:id` | Admin | Get any order detail including Stripe reconciliation IDs. |
 
 **Implemented decisions:**
 - Checkout body accepts only `productId`; frontend-supplied prices/totals are rejected by strict validation.
 - Prices are read from the approved product record; `discountPrice ?? price` is charged in integer minor units.
+- Orders persist `platformFee` (10%, rounded half-up) and `sellerEarning` (90%) with `platformFee + sellerEarning === totalAmount`.
 - Stripe metadata includes `orderId`, `orderNumber`, `buyerId`, and `productId`; the same metadata is attached to the PaymentIntent.
+- Stripe Checkout Session creation uses `idempotencyKey` (`checkout:<orderId>`); if persisting the session ID fails after Stripe creates a session, the order is preserved instead of deleted.
 - Success/cancel URLs come from `STRIPE_SUCCESS_URL` / `STRIPE_CANCEL_URL`; `{CHECKOUT_SESSION_ID}` is appended when absent.
-- Webhook routes are mounted before `express.json()` so `req.body` remains a raw Buffer for signature verification.
-- Processed Stripe event IDs are recorded; duplicate events return `{ duplicate: true }` without reapplying effects.
-- Order status transitions are guarded, so repeated events cannot double-count `totalSales` or duplicate fulfillment.
-- `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed`, and `charge.refunded` are handled.
-- Download grants are HMAC-signed, short-lived, owner-bound, and require a paid order. Actual file delivery needs private storage credentials and a storage driver; see remaining tasks.
-- Seller sales/admin order list endpoints are not implemented in Phase 6.
+- Webhook routes are mounted before `express.json()` so `req.body` remains a raw Buffer for signature verification via static `Stripe.webhooks.constructEvent()`.
+- Processed or actively processing Stripe event IDs are claimed atomically; duplicate/concurrent events return `{ duplicate: true }` without reapplying effects. Failed events and stale leases can be retried safely.
+- `checkout.session.completed` and `checkout.session.async_payment_succeeded` verify `amount_total`, `currency`, `client_reference_id`, `metadata.orderId`, and `metadata.buyerId` before marking an order paid.
+- Order status transitions are guarded so refunded/partially refunded orders never revert to `paid` and `totalSales` is incremented once on payment and decremented once (floored at 0) on full refund.
+- `charge.refunded` distinguishes full refunds (`paymentStatus: "refunded"`, `orderStatus: "refunded"`, decrements `totalSales` once) from partial refunds (`paymentStatus: "partially_refunded"`, tracks `refundedAmount`, keeps `orderStatus: "completed"`, does not decrement `totalSales`).
+- `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired`, `payment_intent.payment_failed`, and `charge.refunded` are handled.
+- Download grants are HMAC-signed (preferring `DOWNLOAD_TOKEN_SECRET`, falling back to `BETTER_AUTH_SECRET`), short-lived, bound to `orderId`, `buyerId`, `productId`, and `expires`, and require a `paid` or `partially_refunded` order. Actual file delivery awaits a private storage driver (`503 STORAGE_NOT_CONFIGURED`).
 
 ## 9. Reviews
 

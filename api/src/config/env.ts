@@ -22,6 +22,7 @@ interface EnvConfig {
   STORAGE_ACCESS_KEY_ID: string;
   STORAGE_SECRET_ACCESS_KEY: string;
   STORAGE_FORCE_PATH_STYLE: boolean;
+  DOWNLOAD_TOKEN_SECRET: string;
 }
 
 const requiredEnv = (name: string): string => {
@@ -89,6 +90,7 @@ const env: EnvConfig = {
   STORAGE_ACCESS_KEY_ID: process.env.STORAGE_ACCESS_KEY_ID || "",
   STORAGE_SECRET_ACCESS_KEY: process.env.STORAGE_SECRET_ACCESS_KEY || "",
   STORAGE_FORCE_PATH_STYLE: process.env.STORAGE_FORCE_PATH_STYLE === "true",
+  DOWNLOAD_TOKEN_SECRET: process.env.DOWNLOAD_TOKEN_SECRET || "",
 };
 
 export default env;

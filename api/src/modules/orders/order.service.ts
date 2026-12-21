@@ -18,9 +18,84 @@ import {
 import { Product } from "../products/product.model.js";
 import { Order } from "./order.model.js";
 import { StripeWebhookEvent } from "./stripeWebhookEvent.model.js";
-import type { ListOrdersInput } from "./order.validation.js";
+import type {
+  AdminListOrdersInput,
+  ListOrdersInput,
+  SellerListOrdersInput,
+} from "./order.validation.js";
 
 const DOWNLOAD_TTL_SECONDS = 5 * 60;
+const WEBHOOK_PROCESSING_LEASE_MS = 5 * 60 * 1000;
+
+const MIME_EXTENSION_MAP: Record<string, string> = {
+  "application/zip": "zip",
+  "application/x-zip-compressed": "zip",
+  "application/pdf": "pdf",
+  "application/json": "json",
+  "application/gzip": "gz",
+  "application/x-gzip": "gz",
+  "application/x-tar": "tar",
+  "application/x-rar-compressed": "rar",
+  "application/vnd.rar": "rar",
+  "application/x-7z-compressed": "7z",
+  "application/octet-stream": "bin",
+  "application/msword": "doc",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document": "docx",
+  "application/vnd.ms-excel": "xls",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "xlsx",
+  "application/vnd.ms-powerpoint": "ppt",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx",
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/svg+xml": "svg",
+  "text/plain": "txt",
+  "text/csv": "csv",
+  "text/html": "html",
+  "text/markdown": "md",
+  "audio/mpeg": "mp3",
+  "audio/wav": "wav",
+  "video/mp4": "mp4",
+  "font/woff": "woff",
+  "font/woff2": "woff2",
+  "font/ttf": "ttf",
+  "font/otf": "otf",
+};
+
+const escapeRegex = (value: string): string =>
+  value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+export const calculateOrderAmounts = (
+  totalAmount: number
+): { platformFee: number; sellerEarning: number } => {
+  if (!Number.isInteger(totalAmount) || totalAmount < 0) {
+    throw badRequest("Order amount must be a non-negative integer in minor units");
+  }
+  // Exact integer rounding for 10% platform commission (half-up).
+  const platformFee = Math.floor((totalAmount + 5) / 10);
+  const sellerEarning = totalAmount - platformFee;
+  return { platformFee, sellerEarning };
+};
+
+export const extensionForFileType = (fileType: string): string => {
+  const normalized = fileType.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!normalized) return "file";
+  if (MIME_EXTENSION_MAP[normalized]) return MIME_EXTENSION_MAP[normalized];
+
+  if (normalized.includes("/")) {
+    const subtype = normalized.split("/")[1] ?? "";
+    const cleaned = subtype
+      .replace(/^x-/, "")
+      .split("+")[0]
+      ?.replace(/[^a-z0-9]/g, "");
+    if (cleaned) return cleaned;
+  }
+
+  const cleaned = normalized.replace(/^\.+/, "").replace(/[^a-z0-9]/g, "");
+  return cleaned || "file";
+};
 
 const isDuplicateKeyError = (error: unknown): error is { code: number } =>
   typeof error === "object" &&
@@ -71,6 +146,14 @@ const toPlain = (value: unknown): Record<string, unknown> => {
 const toSafeOrder = (order: unknown) => {
   const plain = toPlain(order);
   delete plain.__v;
+  delete plain.stripePaymentIntentId;
+  delete plain.stripeChargeId;
+  return plain;
+};
+
+const toAdminOrder = (order: unknown) => {
+  const plain = toPlain(order);
+  delete plain.__v;
   return plain;
 };
 
@@ -107,13 +190,15 @@ const createCheckout = async (buyerId: string, productId: string) => {
   const alreadyPurchased = await Order.findOne({
     buyerId,
     "items.productId": productId,
-    paymentStatus: "paid",
+    paymentStatus: { $in: ["paid", "partially_refunded"] },
   })
     .select("_id")
     .lean();
   if (alreadyPurchased) {
     throw conflict("You already purchased this product", "ALREADY_PURCHASED");
   }
+
+  const { platformFee, sellerEarning } = calculateOrderAmounts(amount);
 
   const order = await Order.create({
     orderNumber: generateOrderNumber(),
@@ -131,37 +216,65 @@ const createCheckout = async (buyerId: string, productId: string) => {
     ],
     subtotal: amount,
     totalAmount: amount,
+    platformFee,
+    sellerEarning,
+    refundedAmount: 0,
     currency: env.STRIPE_CURRENCY,
     paymentStatus: "pending",
     orderStatus: "pending",
   });
 
+  let stripeSession: Stripe.Checkout.Session | null = null;
   try {
-    const stripeSession = await createStripeCheckoutSession({
+    stripeSession = await createStripeCheckoutSession({
       orderId: order._id!.toString(),
       orderNumber: order.orderNumber,
       buyerId,
-      productId: productId,
+      productId,
       productName: product.name,
       amount,
       currency: env.STRIPE_CURRENCY,
       successUrl: appendSessionId(env.STRIPE_SUCCESS_URL),
       cancelUrl: appendSessionId(env.STRIPE_CANCEL_URL),
+      idempotencyKey: `checkout:${order._id!.toString()}`,
     });
-
-    order.stripeCheckoutSessionId = stripeSession.id;
-    order.stripePaymentIntentId = paymentIntentIdFrom(stripeSession.payment_intent);
-    await order.save();
-
-    return {
-      order: toSafeOrder(order),
-      checkoutUrl: stripeSession.url,
-      sessionId: stripeSession.id,
-    };
   } catch (error) {
     await Order.deleteOne({ _id: order._id });
     throw error;
   }
+
+  const paymentIntentId = paymentIntentIdFrom(stripeSession.payment_intent);
+  order.stripeCheckoutSessionId = stripeSession.id;
+  order.stripePaymentIntentId = paymentIntentId;
+
+  try {
+    await order.save();
+  } catch (error) {
+    // A live Stripe Checkout Session already exists; never delete the order so
+    // webhook settlement can still match it by metadata/client_reference_id.
+    try {
+      await Order.updateOne(
+        { _id: order._id },
+        {
+          $set: {
+            stripeCheckoutSessionId: stripeSession.id,
+            ...(paymentIntentId ? { stripePaymentIntentId: paymentIntentId } : {}),
+          },
+        }
+      );
+    } catch {
+      console.error(
+        `[orders] Failed to persist Stripe session ${stripeSession.id} for order ${order._id!.toString()}`
+      );
+      throw error;
+    }
+  }
+
+  return {
+    order: toSafeOrder(order),
+    checkoutUrl: stripeSession.url,
+    sessionId: stripeSession.id,
+  };
 };
 
 const listMyOrders = async (userId: string, options: ListOrdersInput) => {
@@ -196,10 +309,200 @@ const getMyOrder = async (userId: string, orderId: string) => {
 
 const getMyPaymentStatus = async (userId: string, orderId: string) => {
   const order = await Order.findOne({ _id: orderId, buyerId: userId })
-    .select("paymentStatus orderStatus paidAt failedAt refundedAt updatedAt")
+    .select(
+      "orderNumber paymentStatus orderStatus totalAmount refundedAmount currency paidAt failedAt partialRefundedAt refundedAt updatedAt"
+    )
     .lean();
   if (!order) throw notFound("Order not found");
   return toPlain(order);
+};
+
+const getMyOrderBySessionId = async (userId: string, sessionId: string) => {
+  const order = await Order.findOne({
+    stripeCheckoutSessionId: sessionId,
+    buyerId: userId,
+  })
+    .select(
+      "orderNumber items subtotal totalAmount platformFee sellerEarning refundedAmount currency paymentStatus orderStatus stripeCheckoutSessionId paidAt failedAt partialRefundedAt refundedAt failureReason createdAt updatedAt"
+    )
+    .lean();
+  if (!order) throw notFound("Order not found");
+  return toSafeOrder(order);
+};
+
+const buildOrderSearchFilter = (
+  base: Record<string, unknown>,
+  options: {
+    paymentStatus?: string;
+    status?: string;
+    productId?: string;
+    q?: string;
+    buyerId?: string;
+    sellerId?: string;
+  }
+) => {
+  const filter: Record<string, unknown> = { ...base };
+  if (options.paymentStatus) filter.paymentStatus = options.paymentStatus;
+  if (options.status) filter.orderStatus = options.status;
+  if (options.buyerId) filter.buyerId = options.buyerId;
+  if (options.sellerId) filter.sellerId = options.sellerId;
+  if (options.productId) filter["items.productId"] = options.productId;
+  if (options.q) {
+    const pattern = escapeRegex(options.q);
+    filter.$or = [
+      { orderNumber: { $regex: pattern, $options: "i" } },
+      { "items.productName": { $regex: pattern, $options: "i" } },
+    ];
+  }
+  return filter;
+};
+
+const listSellerOrders = async (
+  sellerId: string,
+  options: SellerListOrdersInput
+) => {
+  const filter = buildOrderSearchFilter({ sellerId }, options);
+  const skip = (options.page - 1) * options.limit;
+  const sort: Record<string, 1 | -1> =
+    options.sort === "oldest" ? { createdAt: 1 } : { createdAt: -1 };
+  const [items, total] = await Promise.all([
+    Order.find(filter).sort(sort).skip(skip).limit(options.limit).lean(),
+    Order.countDocuments(filter),
+  ]);
+
+  return {
+    items: items.map(toSafeOrder),
+    meta: {
+      page: options.page,
+      limit: options.limit,
+      total,
+      totalPages: Math.ceil(total / options.limit),
+    },
+  };
+};
+
+const getSellerEarnings = async (sellerId: string) => {
+  const orders = await Order.find({ sellerId })
+    .select(
+      "totalAmount platformFee sellerEarning refundedAmount currency paymentStatus"
+    )
+    .lean();
+
+  const summary = {
+    currency: env.STRIPE_CURRENCY,
+    totalOrders: orders.length,
+    paid: {
+      count: 0,
+      grossAmount: 0,
+      platformFee: 0,
+      sellerEarning: 0,
+    },
+    partiallyRefunded: {
+      count: 0,
+      grossAmount: 0,
+      refundedAmount: 0,
+      netGrossAmount: 0,
+      netPlatformFee: 0,
+      netSellerEarning: 0,
+    },
+    refunded: {
+      count: 0,
+      grossAmount: 0,
+      refundedAmount: 0,
+    },
+    pending: {
+      count: 0,
+      grossAmount: 0,
+      platformFee: 0,
+      sellerEarning: 0,
+    },
+    failed: {
+      count: 0,
+      grossAmount: 0,
+    },
+    totals: {
+      grossPaidAmount: 0,
+      totalRefundedAmount: 0,
+      netGrossAmount: 0,
+      netPlatformFee: 0,
+      netSellerEarning: 0,
+    },
+  };
+
+  for (const order of orders) {
+    const totalAmount = order.totalAmount ?? 0;
+    const platformFee = order.platformFee ?? 0;
+    const sellerEarning = order.sellerEarning ?? 0;
+    const refundedAmount = Math.min(Math.max(order.refundedAmount ?? 0, 0), totalAmount);
+
+    if (order.paymentStatus === "paid") {
+      summary.paid.count += 1;
+      summary.paid.grossAmount += totalAmount;
+      summary.paid.platformFee += platformFee;
+      summary.paid.sellerEarning += sellerEarning;
+      summary.totals.grossPaidAmount += totalAmount;
+      summary.totals.netGrossAmount += totalAmount;
+      summary.totals.netPlatformFee += platformFee;
+      summary.totals.netSellerEarning += sellerEarning;
+    } else if (order.paymentStatus === "partially_refunded") {
+      const remaining = Math.max(0, totalAmount - refundedAmount);
+      const split = calculateOrderAmounts(remaining);
+      summary.partiallyRefunded.count += 1;
+      summary.partiallyRefunded.grossAmount += totalAmount;
+      summary.partiallyRefunded.refundedAmount += refundedAmount;
+      summary.partiallyRefunded.netGrossAmount += remaining;
+      summary.partiallyRefunded.netPlatformFee += split.platformFee;
+      summary.partiallyRefunded.netSellerEarning += split.sellerEarning;
+      summary.totals.grossPaidAmount += totalAmount;
+      summary.totals.totalRefundedAmount += refundedAmount;
+      summary.totals.netGrossAmount += remaining;
+      summary.totals.netPlatformFee += split.platformFee;
+      summary.totals.netSellerEarning += split.sellerEarning;
+    } else if (order.paymentStatus === "refunded") {
+      summary.refunded.count += 1;
+      summary.refunded.grossAmount += totalAmount;
+      summary.refunded.refundedAmount += totalAmount;
+      summary.totals.grossPaidAmount += totalAmount;
+      summary.totals.totalRefundedAmount += totalAmount;
+    } else if (order.paymentStatus === "pending") {
+      summary.pending.count += 1;
+      summary.pending.grossAmount += totalAmount;
+      summary.pending.platformFee += platformFee;
+      summary.pending.sellerEarning += sellerEarning;
+    } else if (order.paymentStatus === "failed") {
+      summary.failed.count += 1;
+      summary.failed.grossAmount += totalAmount;
+    }
+  }
+
+  return summary;
+};
+
+const listAdminOrders = async (options: AdminListOrdersInput) => {
+  const filter = buildOrderSearchFilter({}, options);
+  const skip = (options.page - 1) * options.limit;
+  const sort: Record<string, 1 | -1> =
+    options.sort === "oldest" ? { createdAt: 1 } : { createdAt: -1 };
+  const [items, total] = await Promise.all([
+    Order.find(filter).sort(sort).skip(skip).limit(options.limit).lean(),
+    Order.countDocuments(filter),
+  ]);
+
+  return {
+    items: items.map(toAdminOrder),
+    meta: {
+      page: options.page,
+      limit: options.limit,
+      total,
+      totalPages: Math.ceil(total / options.limit),
+    },
+  };
+};
+
+const getAdminOrderById = async (orderId: string) => {
+  const order = await Order.findById(orderId).lean();
+  if (!order) throw notFound("Order not found");
+  return toAdminOrder(order);
 };
 
 const findOrderForStripe = async (
@@ -269,8 +572,10 @@ const markOrderPaid = async (
     (update.$set as Record<string, unknown>).stripePaymentIntentId = paymentIntentId;
   }
 
+  // Only pending/failed orders may transition to paid. Refunded or partially
+  // refunded orders must never revert to paid or increment totalSales again.
   const query = Order.findOneAndUpdate(
-    { _id: orderId, paymentStatus: { $ne: "paid" } },
+    { _id: orderId, paymentStatus: { $in: ["pending", "failed"] } },
     update,
     { returnDocument: "after" }
   );
@@ -311,20 +616,150 @@ const markOrderFailed = async (
   return Boolean(await query.lean());
 };
 
-const markOrderRefunded = async (orderId: string, session: ClientSession | null) => {
+const applyRefundToOrder = async (
+  order: {
+    _id?: mongoose.Types.ObjectId;
+    totalAmount: number;
+    currency: string;
+    paymentStatus: string;
+    refundedAmount?: number;
+  },
+  charge: Stripe.Charge,
+  session: ClientSession | null
+) => {
+  const orderId = order._id!.toString();
+  if (
+    typeof charge.currency === "string" &&
+    charge.currency.toLowerCase() !== order.currency.toLowerCase()
+  ) {
+    throw new AppError(
+      "Stripe refund currency does not match order currency",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
+
+  const chargeId = typeof charge.id === "string" ? charge.id : undefined;
+  const rawRefunded =
+    typeof charge.amount_refunded === "number" &&
+    Number.isInteger(charge.amount_refunded)
+      ? Math.max(0, charge.amount_refunded)
+      : charge.refunded === true
+        ? order.totalAmount
+        : 0;
+  const clampedRefunded = Math.min(rawRefunded, order.totalAmount);
+  const isFullRefund =
+    charge.refunded === true || clampedRefunded >= order.totalAmount;
+
+  if (!isFullRefund && clampedRefunded <= 0) {
+    return false;
+  }
+
+  if (isFullRefund) {
+    const query = Order.findOneAndUpdate(
+      { _id: orderId, paymentStatus: { $in: ["paid", "partially_refunded"] } },
+      {
+        $set: {
+          paymentStatus: "refunded",
+          orderStatus: "refunded",
+          refundedAmount: order.totalAmount,
+          refundedAt: new Date(),
+          ...(chargeId ? { stripeChargeId: chargeId } : {}),
+        },
+      },
+      { returnDocument: "after" }
+    );
+    if (session) query.session(session);
+    const refundedOrder = await query.lean();
+    if (!refundedOrder) return false;
+
+    const productId = refundedOrder.items[0]?.productId;
+    if (productId) {
+      await Product.updateOne(
+        { _id: productId, totalSales: { $gt: 0 } },
+        { $inc: { totalSales: -1 } },
+        session ? { session } : {}
+      );
+    }
+    return true;
+  }
+
   const query = Order.findOneAndUpdate(
-    { _id: orderId, paymentStatus: "paid" },
+    {
+      _id: orderId,
+      paymentStatus: { $in: ["paid", "partially_refunded"] },
+      refundedAmount: { $lt: clampedRefunded },
+    },
     {
       $set: {
-        paymentStatus: "refunded",
-        orderStatus: "refunded",
-        refundedAt: new Date(),
+        paymentStatus: "partially_refunded",
+        refundedAmount: clampedRefunded,
+        partialRefundedAt: new Date(),
+        ...(chargeId ? { stripeChargeId: chargeId } : {}),
       },
     },
     { returnDocument: "after" }
   );
   if (session) query.session(session);
   return Boolean(await query.lean());
+};
+
+const verifyCheckoutMatchesOrder = (
+  checkoutSession: Stripe.Checkout.Session,
+  order: {
+    _id?: mongoose.Types.ObjectId;
+    buyerId: string;
+    totalAmount: number;
+    currency: string;
+  }
+) => {
+  const orderId = order._id!.toString();
+  if (
+    checkoutSession.client_reference_id &&
+    checkoutSession.client_reference_id !== orderId
+  ) {
+    throw new AppError(
+      "Stripe checkout session reference does not match order",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
+
+  const metadata = checkoutSession.metadata ?? {};
+  if (metadata.orderId && metadata.orderId !== orderId) {
+    throw new AppError(
+      "Stripe checkout session order metadata does not match order",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
+  if (metadata.buyerId && metadata.buyerId !== order.buyerId) {
+    throw new AppError(
+      "Stripe checkout session buyer metadata does not match order",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
+  if (
+    typeof checkoutSession.amount_total !== "number" ||
+    checkoutSession.amount_total !== order.totalAmount
+  ) {
+    throw new AppError(
+      "Stripe checkout session amount does not match order total",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
+  if (
+    typeof checkoutSession.currency !== "string" ||
+    checkoutSession.currency.toLowerCase() !== order.currency.toLowerCase()
+  ) {
+    throw new AppError(
+      "Stripe checkout session currency does not match order currency",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
 };
 
 const eventIdentifiers = (event: Stripe.Event) => {
@@ -360,18 +795,40 @@ const eventIdentifiers = (event: Stripe.Event) => {
 const applyStripeEvent = async (event: Stripe.Event, session: ClientSession | null) => {
   const identifiers = eventIdentifiers(event);
 
-  if (event.type === "checkout.session.completed") {
+  if (
+    event.type === "checkout.session.completed" ||
+    event.type === "checkout.session.async_payment_succeeded"
+  ) {
     const checkoutSession = event.data.object as Stripe.Checkout.Session;
-    if (checkoutSession.payment_status !== "paid") return;
+    if (
+      event.type === "checkout.session.completed" &&
+      checkoutSession.payment_status !== "paid"
+    ) {
+      return;
+    }
 
     const order = await findOrderForStripe(identifiers, session);
     if (!order) return;
+
+    verifyCheckoutMatchesOrder(checkoutSession, order);
 
     await markOrderPaid(
       order._id!.toString(),
       paymentIntentIdFrom(checkoutSession.payment_intent),
       session
     );
+    return;
+  }
+
+  if (event.type === "checkout.session.async_payment_failed") {
+    const order = await findOrderForStripe(identifiers, session);
+    if (order) {
+      await markOrderFailed(
+        order._id!.toString(),
+        "Asynchronous payment failed",
+        session
+      );
+    }
     return;
   }
 
@@ -388,52 +845,75 @@ const applyStripeEvent = async (event: Stripe.Event, session: ClientSession | nu
   }
 
   if (event.type === "charge.refunded") {
+    const charge = event.data.object as Stripe.Charge;
     const order = await findOrderForStripe(identifiers, session);
-    if (order) await markOrderRefunded(order._id!.toString(), session);
+    if (order) await applyRefundToOrder(order, charge, session);
   }
 };
 
 const claimWebhookEvent = async (
   event: Stripe.Event
-): Promise<{ duplicate: boolean }> => {
-  try {
-    const claim = await StripeWebhookEvent.findOneAndUpdate(
-      { eventId: event.id, status: { $ne: "processed" } },
-      {
-        $setOnInsert: {
-          eventId: event.id,
-          type: event.type,
-          status: "processing",
-          stripeCreatedAt: new Date(event.created * 1000),
-        },
-        $inc: { attempts: 1 },
-      },
-      { returnDocument: "after", upsert: true, setDefaultsOnInsert: true }
-    ).lean();
+): Promise<{ duplicate: boolean; inProgress?: boolean }> => {
+  const leaseCutoff = new Date(Date.now() - WEBHOOK_PROCESSING_LEASE_MS);
 
-    return { duplicate: claim === null };
+  // Reclaim only previously failed events or stale processing leases.
+  const reclaimed = await StripeWebhookEvent.findOneAndUpdate(
+    {
+      eventId: event.id,
+      $or: [
+        { status: "failed" },
+        { status: "processing", updatedAt: { $lt: leaseCutoff } },
+      ],
+    },
+    {
+      $set: { status: "processing" },
+      $inc: { attempts: 1 },
+    },
+    { returnDocument: "after" }
+  ).lean();
+
+  if (reclaimed) {
+    return { duplicate: false };
+  }
+
+  try {
+    await StripeWebhookEvent.create({
+      eventId: event.id,
+      type: event.type,
+      status: "processing",
+      attempts: 1,
+      stripeCreatedAt: new Date(event.created * 1000),
+    });
+    return { duplicate: false };
   } catch (error) {
     if (!isDuplicateKeyError(error)) throw error;
     const existing = await StripeWebhookEvent.findOne({ eventId: event.id })
       .select("status")
       .lean();
-    if (existing?.status === "processed") return { duplicate: true };
-    await StripeWebhookEvent.updateOne({ eventId: event.id }, { $inc: { attempts: 1 } });
-    return { duplicate: false };
+    return {
+      duplicate: true,
+      inProgress: existing?.status === "processing",
+    };
   }
 };
 
 const processStripeEvent = async (event: Stripe.Event) => {
   const claim = await claimWebhookEvent(event);
   if (claim.duplicate) {
-    return { received: true, duplicate: true, eventId: event.id, type: event.type };
+    return {
+      received: true,
+      duplicate: true,
+      ...(claim.inProgress ? { inProgress: true } : {}),
+      eventId: event.id,
+      type: event.type,
+    };
   }
 
   try {
     await withTransaction((session) => applyStripeEvent(event, session));
     await StripeWebhookEvent.updateOne(
       { eventId: event.id, status: { $ne: "processed" } },
-      { $set: { status: "processed", processedAt: new Date() } }
+      { $set: { status: "processed", processedAt: new Date() }, $unset: { lastError: "" } }
     );
     return { received: true, duplicate: false, eventId: event.id, type: event.type };
   } catch (error) {
@@ -451,17 +931,25 @@ const handleStripeWebhook = async (rawBody: Buffer, signature: string) => {
   return processStripeEvent(event);
 };
 
-const hmacToken = (orderId: string, productId: string, expires: number): string =>
+const downloadSigningSecret = (): string =>
+  env.DOWNLOAD_TOKEN_SECRET || env.BETTER_AUTH_SECRET;
+
+const hmacToken = (
+  orderId: string,
+  buyerId: string,
+  productId: string,
+  expires: number
+): string =>
   crypto
-    .createHmac("sha256", env.BETTER_AUTH_SECRET)
-    .update(`${orderId}:${productId}:${expires}`)
+    .createHmac("sha256", downloadSigningSecret())
+    .update(`${orderId}:${buyerId}:${productId}:${expires}`)
     .digest("hex");
 
 const getDownloadGrant = async (userId: string, orderId: string) => {
   const order = await Order.findOne({
     _id: orderId,
     buyerId: userId,
-    paymentStatus: "paid",
+    paymentStatus: { $in: ["paid", "partially_refunded"] },
   }).lean();
   if (!order) throw notFound("Purchased order not found");
 
@@ -477,8 +965,8 @@ const getDownloadGrant = async (userId: string, orderId: string) => {
 
   const expiresAt = new Date(Date.now() + DOWNLOAD_TTL_SECONDS * 1000);
   const expires = Math.floor(expiresAt.getTime() / 1000);
-  const token = hmacToken(orderId, item.productId.toString(), expires);
-  const extension = product.fileType.replace(/[^a-z0-9]/gi, "").toLowerCase() || "file";
+  const token = hmacToken(orderId, userId, item.productId.toString(), expires);
+  const extension = extensionForFileType(product.fileType);
 
   return {
     orderId,
@@ -494,6 +982,7 @@ const getDownloadGrant = async (userId: string, orderId: string) => {
 
 const assertDownloadToken = (
   orderId: string,
+  buyerId: string,
   productId: string,
   expires: string,
   token: string
@@ -503,7 +992,7 @@ const assertDownloadToken = (
     throw new AppError("Download link has expired", 403, "DOWNLOAD_EXPIRED");
   }
 
-  const expected = hmacToken(orderId, productId, expiresAt);
+  const expected = hmacToken(orderId, buyerId, productId, expiresAt);
   const actualBuffer = Buffer.from(token, "hex");
   const expectedBuffer = Buffer.from(expected, "hex");
   if (
@@ -525,7 +1014,7 @@ const getDownloadFile = async (
   const order = await Order.findOne({
     _id: orderId,
     buyerId: userId,
-    paymentStatus: "paid",
+    paymentStatus: { $in: ["paid", "partially_refunded"] },
   }).lean();
   if (!order) throw notFound("Purchased order not found");
 
@@ -534,6 +1023,7 @@ const getDownloadFile = async (
 
   const expiresAt = assertDownloadToken(
     orderId,
+    userId,
     item.productId.toString(),
     expires,
     token
@@ -554,6 +1044,11 @@ export const orderService = {
   listMyOrders,
   getMyOrder,
   getMyPaymentStatus,
+  getMyOrderBySessionId,
+  listSellerOrders,
+  getSellerEarnings,
+  listAdminOrders,
+  getAdminOrderById,
   handleStripeWebhook,
   getDownloadGrant,
   getDownloadFile,

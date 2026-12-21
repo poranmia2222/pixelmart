@@ -3,8 +3,10 @@ import type { Request, Response } from "express";
 import { badRequest } from "../../lib/errors/AppError.js";
 import { orderService } from "./order.service.js";
 import type {
+  AdminListOrdersInput,
   CreateCheckoutInput,
   ListOrdersInput,
+  SellerListOrdersInput,
 } from "./order.validation.js";
 
 const listOptions = (req: Request): ListOrdersInput => {
@@ -14,6 +16,34 @@ const listOptions = (req: Request): ListOrdersInput => {
     limit: validated.limit ?? 20,
     paymentStatus: validated.paymentStatus,
     status: validated.status,
+    sort: validated.sort ?? "newest",
+  };
+};
+
+const sellerListOptions = (req: Request): SellerListOrdersInput => {
+  const validated = (req.validatedQuery ?? {}) as Partial<SellerListOrdersInput>;
+  return {
+    page: validated.page ?? 1,
+    limit: validated.limit ?? 20,
+    paymentStatus: validated.paymentStatus,
+    status: validated.status,
+    productId: validated.productId,
+    q: validated.q,
+    sort: validated.sort ?? "newest",
+  };
+};
+
+const adminListOptions = (req: Request): AdminListOrdersInput => {
+  const validated = (req.validatedQuery ?? {}) as Partial<AdminListOrdersInput>;
+  return {
+    page: validated.page ?? 1,
+    limit: validated.limit ?? 20,
+    paymentStatus: validated.paymentStatus,
+    status: validated.status,
+    buyerId: validated.buyerId,
+    sellerId: validated.sellerId,
+    productId: validated.productId,
+    q: validated.q,
     sort: validated.sort ?? "newest",
   };
 };
@@ -45,6 +75,36 @@ const getPaymentStatus = async (req: Request, res: Response) => {
   const { id } = req.params as { id: string };
   const status = await orderService.getMyPaymentStatus(req.authUser!.id, id);
   res.status(200).json({ success: true, data: status });
+};
+
+const getOrderBySessionId = async (req: Request, res: Response) => {
+  const { sessionId } = req.params as { sessionId: string };
+  const order = await orderService.getMyOrderBySessionId(req.authUser!.id, sessionId);
+  res.status(200).json({ success: true, data: order });
+};
+
+const listSellerOrders = async (req: Request, res: Response) => {
+  const result = await orderService.listSellerOrders(
+    req.authUser!.id,
+    sellerListOptions(req)
+  );
+  res.status(200).json({ success: true, data: result.items, meta: result.meta });
+};
+
+const getSellerEarnings = async (req: Request, res: Response) => {
+  const summary = await orderService.getSellerEarnings(req.authUser!.id);
+  res.status(200).json({ success: true, data: summary });
+};
+
+const listAdminOrders = async (req: Request, res: Response) => {
+  const result = await orderService.listAdminOrders(adminListOptions(req));
+  res.status(200).json({ success: true, data: result.items, meta: result.meta });
+};
+
+const getAdminOrderById = async (req: Request, res: Response) => {
+  const { id } = req.params as { id: string };
+  const order = await orderService.getAdminOrderById(id);
+  res.status(200).json({ success: true, data: order });
 };
 
 const stripeWebhook = async (req: Request, res: Response) => {
@@ -86,6 +146,11 @@ export const OrdersController = {
   listMyOrders,
   getOrderById,
   getPaymentStatus,
+  getOrderBySessionId,
+  listSellerOrders,
+  getSellerEarnings,
+  listAdminOrders,
+  getAdminOrderById,
   stripeWebhook,
   getDownload,
   downloadFile,

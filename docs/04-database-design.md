@@ -169,18 +169,25 @@ archived  -> pending   (relist, if allowed by policy; requires re-approval recom
 | `items` | array | yes | Exactly one item in v1: `{ productId, productName, productSlug, thumbnail?, price, quantity: 1 }`. |
 | `subtotal` | number | yes | Integer minor units. |
 | `totalAmount` | number | yes | Integer minor units charged by Stripe. |
+| `platformFee` | number | yes | Integer minor units (10% platform commission, rounded half-up). |
+| `sellerEarning` | number | yes | Integer minor units (`totalAmount - platformFee`, 90% seller share). |
+| `refundedAmount` | number | yes | Cumulative refunded amount in integer minor units (default `0`). |
 | `currency` | string | yes | e.g., `usd`. |
-| `paymentStatus` | enum | yes | `pending \| paid \| failed \| refunded`. |
+| `paymentStatus` | enum | yes | `pending \| paid \| partially_refunded \| failed \| refunded`. |
 | `orderStatus` | enum | yes | `pending \| completed \| cancelled \| refunded`. |
 | `stripeCheckoutSessionId` | string | no | Unique sparse index. |
 | `stripePaymentIntentId` | string | no | Unique sparse index. |
-| `paidAt` / `failedAt` / `refundedAt` | date | no | Status timestamps. |
+| `stripeChargeId` | string | no | Last refunded Stripe Charge ID when applicable. |
+| `paidAt` / `failedAt` / `partialRefundedAt` / `refundedAt` | date | no | Status timestamps. |
 | `failureReason` | string | no | Server-generated reason for failed checkout/payment. |
 | `createdAt` / `updatedAt` | date | yes | |
 
 **Indexes:**
 - `{ buyerId: 1, createdAt: -1 }`.
 - `{ sellerId: 1, createdAt: -1 }`.
+- `{ sellerId: 1, paymentStatus: 1 }`.
+- `{ paymentStatus: 1, createdAt: -1 }`.
+- `{ orderStatus: 1, createdAt: -1 }`.
 - `{ "items.productId": 1, buyerId: 1, paymentStatus: 1 }`.
 - `{ stripePaymentIntentId: 1 }` unique sparse.
 - `{ stripeCheckoutSessionId: 1 }` unique sparse.
@@ -188,9 +195,15 @@ archived  -> pending   (relist, if allowed by policy; requires re-approval recom
 
 **State machine:**
 ```text
-paymentStatus: pending -> paid | failed | refunded
-orderStatus:   pending -> completed | cancelled | refunded
+paymentStatus: pending -> paid | failed
+               failed  -> paid (late async settlement)
+               paid    -> partially_refunded | refunded
+               partially_refunded -> partially_refunded (higher amount) | refunded
+orderStatus:   pending -> completed | cancelled
+               completed -> refunded (full refund only)
 ```
+
+**Commission invariant:** `platformFee + sellerEarning === totalAmount` (exact integer minor units, never calculated from client input).
 
 **Idempotency:** `stripeWebhookEvents` stores unique Stripe event IDs with `processing | processed | failed` status. Order transitions are additionally guarded by `paymentStatus`, so retries and duplicate fulfillment events cannot double-apply payment effects.
 

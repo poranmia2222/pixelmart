@@ -6,7 +6,11 @@ import {
 } from "../modules/products/product.route.js";
 import { AuthRoutes } from "../modules/auth/auth.route.js";
 import { CategoryRoutes } from "../modules/categories/category.route.js";
-import { OrderRoutes } from "../modules/orders/order.route.js";
+import {
+  AdminOrderRoutes,
+  OrderRoutes,
+  SellerOrderRoutes,
+} from "../modules/orders/order.route.js";
 import { SellerApplicationRoutes } from "../modules/seller-applications/sellerApplication.route.js";
 
 const router = Router();
@@ -27,6 +31,14 @@ const moduleRoutes = [
   {
     path: "/orders",
     route: OrderRoutes,
+  },
+  {
+    path: "/seller",
+    route: SellerOrderRoutes,
+  },
+  {
+    path: "/admin/orders",
+    route: AdminOrderRoutes,
   },
   {
     path: "/auth",

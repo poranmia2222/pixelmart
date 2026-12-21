@@ -15,10 +15,10 @@ export type CreateStripeCheckoutInput = {
   currency: string;
   successUrl: string;
   cancelUrl: string;
+  idempotencyKey?: string;
 };
 
 let apiClient: Stripe | null = null;
-let webhookClient: Stripe | null = null;
 
 const clientConfig = (): StripeConfig => {
   if (!env.STRIPE_API_BASE_URL) return {};
@@ -42,17 +42,6 @@ const getApiClient = (): Stripe => {
   return apiClient;
 };
 
-const getWebhookClient = (): Stripe => {
-  if (!env.STRIPE_WEBHOOK_SECRET) {
-    throw serviceUnavailable("Stripe webhook is not configured", "STRIPE_NOT_CONFIGURED");
-  }
-  if (!webhookClient) {
-    // The webhook secret is only used to verify signatures; no API calls are made.
-    webhookClient = new Stripe(env.STRIPE_WEBHOOK_SECRET, clientConfig());
-  }
-  return webhookClient;
-};
-
 const sanitizeError = (error: unknown): AppError => {
   if (error instanceof AppError) return error;
   return upstream("Payment provider request failed");
@@ -69,24 +58,30 @@ export const createStripeCheckoutSession = async (
   };
 
   try {
-    return await getApiClient().checkout.sessions.create({
-      mode: "payment",
-      line_items: [
-        {
-          price_data: {
-            currency: input.currency,
-            product_data: { name: input.productName },
-            unit_amount: input.amount,
+    const requestOptions = input.idempotencyKey
+      ? { idempotencyKey: input.idempotencyKey }
+      : undefined;
+    return await getApiClient().checkout.sessions.create(
+      {
+        mode: "payment",
+        line_items: [
+          {
+            price_data: {
+              currency: input.currency,
+              product_data: { name: input.productName },
+              unit_amount: input.amount,
+            },
+            quantity: 1,
           },
-          quantity: 1,
-        },
-      ],
-      success_url: input.successUrl,
-      cancel_url: input.cancelUrl,
-      client_reference_id: input.orderId,
-      metadata,
-      payment_intent_data: { metadata },
-    });
+        ],
+        success_url: input.successUrl,
+        cancel_url: input.cancelUrl,
+        client_reference_id: input.orderId,
+        metadata,
+        payment_intent_data: { metadata },
+      },
+      requestOptions
+    );
   } catch (error) {
     throw sanitizeError(error);
   }
@@ -96,8 +91,12 @@ export const verifyStripeWebhook = (
   rawBody: Buffer,
   signature: string
 ): Stripe.Event => {
+  if (!env.STRIPE_WEBHOOK_SECRET) {
+    throw serviceUnavailable("Stripe webhook is not configured", "STRIPE_NOT_CONFIGURED");
+  }
+
   try {
-    return getWebhookClient().webhooks.constructEvent(
+    return Stripe.webhooks.constructEvent(
       rawBody,
       signature,
       env.STRIPE_WEBHOOK_SECRET

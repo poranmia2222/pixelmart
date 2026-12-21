@@ -91,6 +91,34 @@ const orderSchema = new Schema<IOrder>(
         message: "Total amount must be an integer in minor units",
       },
     },
+    platformFee: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "Platform fee must be an integer in minor units",
+      },
+    },
+    sellerEarning: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "Seller earning must be an integer in minor units",
+      },
+    },
+    refundedAmount: {
+      type: Number,
+      required: true,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "Refunded amount must be an integer in minor units",
+      },
+    },
     currency: {
       type: String,
       required: true,
@@ -101,7 +129,7 @@ const orderSchema = new Schema<IOrder>(
     paymentStatus: {
       type: String,
       required: true,
-      enum: ["pending", "paid", "failed", "refunded"],
+      enum: ["pending", "paid", "partially_refunded", "failed", "refunded"],
       default: "pending",
     },
     orderStatus: {
@@ -118,10 +146,17 @@ const orderSchema = new Schema<IOrder>(
       type: String,
       trim: true,
     },
+    stripeChargeId: {
+      type: String,
+      trim: true,
+    },
     paidAt: {
       type: Date,
     },
     failedAt: {
+      type: Date,
+    },
+    partialRefundedAt: {
       type: Date,
     },
     refundedAt: {
@@ -141,6 +176,9 @@ const orderSchema = new Schema<IOrder>(
 
 orderSchema.index({ buyerId: 1, createdAt: -1 });
 orderSchema.index({ sellerId: 1, createdAt: -1 });
+orderSchema.index({ sellerId: 1, paymentStatus: 1 });
+orderSchema.index({ paymentStatus: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
 orderSchema.index({ "items.productId": 1, buyerId: 1, paymentStatus: 1 });
 orderSchema.index({ stripeCheckoutSessionId: 1 }, { unique: true, sparse: true });
 orderSchema.index({ stripePaymentIntentId: 1 }, { unique: true, sparse: true });
