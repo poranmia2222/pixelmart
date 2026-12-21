@@ -96,9 +96,11 @@ Not every module needs a model (e.g., recommendations, uploads orchestration).
 - **Consistency:** approval atomically claims a pending application before updating the Better Auth user role; if the role update fails outside a transaction, the application is rolled back to `pending`.
 
 ### 5.6 Orders module
-- **Collection:** `orders`.
+- **Collections:** `orders`, `stripeWebhookEvents`.
 - **Responsibility:** Checkout initiation, Stripe webhook processing, order queries, download entitlement.
-- **Rules:** server-side amount calculation, 10/90 split, idempotent webhook handling, paid-only download.
+- **Implemented rules:** server-side amount calculation from approved products, strict checkout body, owner-only order reads, guarded status transitions, idempotent webhook event claims, paid-only signed download grants.
+- **Stripe boundary:** `lib/stripe.ts` owns SDK client creation, Checkout Session creation, and signature verification; order business rules remain in `modules/orders/order.service.ts`.
+- **Not implemented:** seller/admin order reporting, commission payouts, live storage driver for file bytes.
 
 ### 5.7 Reviews module
 - **Collection:** `reviews`.
@@ -136,9 +138,10 @@ Not every module needs a model (e.g., recommendations, uploads orchestration).
 - `rejectProduct`: admin only; require reason.
 
 ### Order service
-- `createCheckout`: verify product approved and not seller's own product (policy assumption); compute amount from product; create pending order; create Stripe session/intent; return client secret/url.
-- `handleStripeWebhook`: verify signature; idempotent upsert/update by paymentIntent/session id; on paid -> mark paid, increment product totalSales, set fulfillment available.
-- `getDownload`: verify paid order owned by buyer; generate short-lived signed URL.
+- `createCheckout`: verify product approved and not seller's own product; compute amount from `discountPrice ?? price`; create pending order; create Stripe Checkout Session; store session/payment intent IDs.
+- `handleStripeWebhook`: verify raw-body signature; claim event ID idempotently; locate order by session/payment intent/metadata; guard transitions so fulfillment and `totalSales` increment happen once.
+- `getDownloadGrant`: verify paid order owned by buyer; issue short-lived HMAC-signed API URL without exposing storage keys.
+- `getDownloadFile`: verify token, ownership, and paid status before resolving the private object URL.
 
 ### Review service
 - `createReview`: verify paid order for product+buyer; verify not seller; enforce unique (productId,buyerId); create review; recompute product averageRating/reviewCount.

@@ -131,18 +131,25 @@ The API stores the real storage key internally (or in a short-lived upload recor
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| POST | `/api/v1/orders/checkout` | Auth (buyer/seller-as-buyer) | Create Stripe checkout/payment intent for a product; create pending order. |
-| POST | `/api/v1/orders/webhook/stripe` | Stripe signature (no user session) | Verify Stripe event; mark order paid/failed/refunded. |
-| GET | `/api/v1/orders/me` | Auth | List current user's purchases. |
-| GET | `/api/v1/orders/seller` | Seller | List seller's sales/earnings orders. |
-| GET | `/api/v1/admin/orders` | Admin | List all orders (filters). |
-| GET | `/api/v1/orders/:id` | Auth (owner seller/buyer/admin) | Get order detail. |
-| GET | `/api/v1/orders/:id/download` | Auth (buyer owner, paid) | Get short-lived signed download URL / stream download. |
+| POST | `/api/v1/orders/checkout` | Auth, not blocked | Create a pending order and Stripe Checkout Session for one approved product. |
+| POST | `/api/v1/orders/webhook/stripe` | Stripe signature only | Verify raw webhook body; mark order paid/failed/refunded idempotently. |
+| GET | `/api/v1/orders/me` | Auth, not blocked | List the current buyer's orders; filter by `paymentStatus`/`status`, paginate/sort. |
+| GET | `/api/v1/orders/:id` | Auth, not blocked | Buyer-owned order detail. Other users receive 404. |
+| GET | `/api/v1/orders/:id/status` | Auth, not blocked | Buyer-owned payment/order status only. |
+| GET | `/api/v1/orders/:id/download` | Auth, paid owner | Return a short-lived signed API download grant for the purchased product. |
+| GET | `/api/v1/orders/:id/download/file` | Auth, paid owner + valid token | Resolve the private download URL once storage is configured. |
 
-**Decisions:**
-- Webhook uses raw body and Stripe signature verification.
-- Webhook is idempotent (safe on retries) using Stripe event/payment intent IDs.
-- Commission/earnings computed on server only.
+**Implemented decisions:**
+- Checkout body accepts only `productId`; frontend-supplied prices/totals are rejected by strict validation.
+- Prices are read from the approved product record; `discountPrice ?? price` is charged in integer minor units.
+- Stripe metadata includes `orderId`, `orderNumber`, `buyerId`, and `productId`; the same metadata is attached to the PaymentIntent.
+- Success/cancel URLs come from `STRIPE_SUCCESS_URL` / `STRIPE_CANCEL_URL`; `{CHECKOUT_SESSION_ID}` is appended when absent.
+- Webhook routes are mounted before `express.json()` so `req.body` remains a raw Buffer for signature verification.
+- Processed Stripe event IDs are recorded; duplicate events return `{ duplicate: true }` without reapplying effects.
+- Order status transitions are guarded, so repeated events cannot double-count `totalSales` or duplicate fulfillment.
+- `checkout.session.completed`, `checkout.session.expired`, `payment_intent.payment_failed`, and `charge.refunded` are handled.
+- Download grants are HMAC-signed, short-lived, owner-bound, and require a paid order. Actual file delivery needs private storage credentials and a storage driver; see remaining tasks.
+- Seller sales/admin order list endpoints are not implemented in Phase 6.
 
 ## 9. Reviews
 

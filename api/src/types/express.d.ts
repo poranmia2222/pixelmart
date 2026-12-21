@@ -12,10 +12,13 @@ declare global {
         q?: string;
         search?: string;
         status?: string;
+        paymentStatus?: string;
         category?: string;
         minPrice?: number;
         maxPrice?: number;
         tags?: string;
+        token?: string;
+        expires?: number;
         sort?: "newest" | "oldest" | "price_asc" | "price_desc" | "popular" | "rating";
       };
     }

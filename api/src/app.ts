@@ -24,6 +24,11 @@ app.all("/api/auth/*splat", (req, res) => {
   return toNodeHandler(getAuth())(req, res);
 });
 
+// Stripe signature verification requires the exact raw request body.
+// These routes must be registered before the JSON body parser.
+app.use("/api/v1/orders/webhook/stripe", express.raw({ type: "*/*" }));
+app.use("/api/orders/webhook/stripe", express.raw({ type: "*/*" }));
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 

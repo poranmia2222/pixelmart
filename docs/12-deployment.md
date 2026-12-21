@@ -50,6 +50,9 @@ STRIPE_SECRET_KEY=
 STRIPE_WEBHOOK_SECRET=
 STRIPE_SUCCESS_URL=
 STRIPE_CANCEL_URL=
+STRIPE_CURRENCY=usd
+# Development/test only; rejected when NODE_ENV=production.
+# STRIPE_API_BASE_URL=http://localhost:8099
 
 # ImgBB
 IMGBB_API_KEY=

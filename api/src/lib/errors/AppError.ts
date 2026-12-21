@@ -23,3 +23,11 @@ export const conflict = (message: string, code = "CONFLICT") =>
 
 export const forbidden = (message = "Forbidden") =>
   new AppError(message, 403, "FORBIDDEN");
+
+export const upstream = (message = "Payment provider request failed") =>
+  new AppError(message, 502, "UPSTREAM_ERROR");
+
+export const serviceUnavailable = (
+  message = "Service is not configured",
+  code = "SERVICE_UNAVAILABLE"
+) => new AppError(message, 503, code);

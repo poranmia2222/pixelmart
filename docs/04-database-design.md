@@ -21,6 +21,7 @@
 | `products` | Mongoose (business) | Digital product listings |
 | `sellerApplications` | Mongoose (business) | Buyer-to-seller applications |
 | `orders` | Mongoose (business) | Purchase orders / entitlements |
+| `stripeWebhookEvents` | Mongoose (business) | Idempotency ledger for processed Stripe events |
 | `reviews` | Mongoose (business) | Product reviews |
 
 > **Naming note:** The business requirement names the collection "users". Better Auth's MongoDB adapter defaults to `user` (singular). **Decision:** keep Better Auth's default collection name (`user`) to avoid adapter friction, and treat it as the canonical "users" collection in documentation/domain language. If the team prefers `users`, configure the adapter mapping consistently — but do not create a second collection.
@@ -164,37 +165,36 @@ archived  -> pending   (relist, if allowed by policy; requires re-approval recom
 | `_id` | ObjectId | yes | |
 | `orderNumber` | string | yes | Human-friendly unique ID. |
 | `buyerId` | string | yes | Indexed. |
-| `sellerId` | string | yes | Indexed. Denormalized for seller queries. |
-| `productId` | ObjectId | yes | Indexed. |
-| `productSnapshot` | object | yes | `{ name, slug, thumbnail, price, discountPrice }` at purchase time. |
-| `amount` | number | yes | Total charged (minor units). |
-| `platformFee` | number | yes | 10% of amount (minor units, rounded deterministically). |
-| `sellerEarning` | number | yes | 90% of amount (`amount - platformFee`). |
+| `sellerId` | string | yes | Indexed. Denormalized from the purchased product. |
+| `items` | array | yes | Exactly one item in v1: `{ productId, productName, productSlug, thumbnail?, price, quantity: 1 }`. |
+| `subtotal` | number | yes | Integer minor units. |
+| `totalAmount` | number | yes | Integer minor units charged by Stripe. |
 | `currency` | string | yes | e.g., `usd`. |
-| `paymentProvider` | string | yes | `"stripe"`. |
-| `stripePaymentIntentId` | string | no | Indexed unique when present. |
-| `stripeCheckoutSessionId` | string | no | Indexed unique when present. |
-| `paymentStatus` | enum | yes | `"pending" \| "paid" \| "failed" \| "refunded" \| "canceled"`. |
-| `fulfillmentStatus` | enum | yes | `"pending" \| "available" \| "revoked"`. (Download entitlement.) |
-| `paidAt` | date | no | |
-| `refundedAt` | date | no | |
+| `paymentStatus` | enum | yes | `pending \| paid \| failed \| refunded`. |
+| `orderStatus` | enum | yes | `pending \| completed \| cancelled \| refunded`. |
+| `stripeCheckoutSessionId` | string | no | Unique sparse index. |
+| `stripePaymentIntentId` | string | no | Unique sparse index. |
+| `paidAt` / `failedAt` / `refundedAt` | date | no | Status timestamps. |
+| `failureReason` | string | no | Server-generated reason for failed checkout/payment. |
 | `createdAt` / `updatedAt` | date | yes | |
 
 **Indexes:**
 - `{ buyerId: 1, createdAt: -1 }`.
 - `{ sellerId: 1, createdAt: -1 }`.
-- `{ productId: 1, buyerId: 1, paymentStatus: 1 }` (purchase verification / duplicate purchase check).
+- `{ "items.productId": 1, buyerId: 1, paymentStatus: 1 }`.
 - `{ stripePaymentIntentId: 1 }` unique sparse.
 - `{ stripeCheckoutSessionId: 1 }` unique sparse.
 - `{ orderNumber: 1 }` unique.
 
-**State machine (paymentStatus):**
+**State machine:**
 ```text
-pending -> paid | failed | canceled
-paid    -> refunded
+paymentStatus: pending -> paid | failed | refunded
+orderStatus:   pending -> completed | cancelled | refunded
 ```
 
-**Business rule:** commission/earnings are computed server-side at order creation/payment confirmation: `platformFee = round(amount * 0.10)`, `sellerEarning = amount - platformFee`.
+**Idempotency:** `stripeWebhookEvents` stores unique Stripe event IDs with `processing | processed | failed` status. Order transitions are additionally guarded by `paymentStatus`, so retries and duplicate fulfillment events cannot double-apply payment effects.
+
+**Business rule:** all amounts are calculated from trusted product records; no price is accepted from the client.
 
 ### 4.7 `reviews`
 
