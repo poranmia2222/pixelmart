@@ -182,6 +182,10 @@ export async function getSellerEarnings(): Promise<SellerEarningsSummary> {
   return requestApi<SellerEarningsSummary>("/api/v1/seller/earnings");
 }
 
+export async function getSellerOrderDetail(orderId: string): Promise<OrderDetail> {
+  return requestApi<OrderDetail>(`/api/v1/seller/orders/${orderId}`);
+}
+
 export async function getAdminOrders(
   page = 1,
   limit = 20,

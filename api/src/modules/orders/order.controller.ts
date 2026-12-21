@@ -96,6 +96,12 @@ const getSellerEarnings = async (req: Request, res: Response) => {
   res.status(200).json({ success: true, data: summary });
 };
 
+const getSellerOrderById = async (req: Request, res: Response) => {
+  const { id } = req.params as { id: string };
+  const order = await orderService.getSellerOrder(req.authUser!.id, id);
+  res.status(200).json({ success: true, data: order });
+};
+
 const listAdminOrders = async (req: Request, res: Response) => {
   const result = await orderService.listAdminOrders(adminListOptions(req));
   res.status(200).json({ success: true, data: result.items, meta: result.meta });
@@ -149,6 +155,7 @@ export const OrdersController = {
   getOrderBySessionId,
   listSellerOrders,
   getSellerEarnings,
+  getSellerOrderById,
   listAdminOrders,
   getAdminOrderById,
   stripeWebhook,

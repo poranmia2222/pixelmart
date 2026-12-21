@@ -2,7 +2,9 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useSession } from "@/lib/auth-client";
+import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Card,
@@ -60,12 +62,54 @@ export default function DashboardPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-10">
+    <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-10">
       <div>
         <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
         <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          Protected page example. This area requires an authenticated session.
+          Manage your PixelMart account and Phase 6 order activity.
         </p>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {user.role !== "admin" && user.role !== "seller" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Buyer orders</CardTitle>
+              <CardDescription>View purchases and download eligible products.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link href="/account/orders">View orders</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
+        {user.role === "seller" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Seller orders</CardTitle>
+              <CardDescription>Review sales and earnings.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link href="/seller/orders">Open seller dashboard</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
+        {user.role === "admin" ? (
+          <Card>
+            <CardHeader>
+              <CardTitle>Admin orders</CardTitle>
+              <CardDescription>Review and filter marketplace orders.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Button asChild>
+                <Link href="/admin/orders">Open admin dashboard</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        ) : null}
       </div>
 
       <Card>

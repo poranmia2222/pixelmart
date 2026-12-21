@@ -65,6 +65,22 @@ export function AuthNav() {
               <span className="hidden text-sm text-zinc-500 lg:inline dark:text-zinc-400">
                 {session.user.email}
               </span>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/dashboard">Dashboard</Link>
+              </Button>
+              {(session.user as { role?: string }).role === "admin" ? (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/admin/orders">Admin</Link>
+                </Button>
+              ) : (session.user as { role?: string }).role === "seller" ? (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/seller/orders">Seller</Link>
+                </Button>
+              ) : (
+                <Button variant="ghost" size="sm" asChild>
+                  <Link href="/account/orders">Orders</Link>
+                </Button>
+              )}
               <Button size="sm" asChild>
                 <Link href="/become-a-seller">Start Selling</Link>
               </Button>

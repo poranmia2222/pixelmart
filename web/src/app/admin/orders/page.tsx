@@ -9,12 +9,14 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/lib/auth-client";
-import { getAdminOrders } from "@/lib/orders";
+import { getAdminOrders, type OrderDetail } from "@/lib/orders";
+
+type AdminOrder = OrderDetail & { buyerId?: string; sellerId?: string };
 
 export default function AdminOrdersPage() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
-  const [orders, setOrders] = useState<any[]>([]);
+  const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(0);
   const [paymentStatus, setPaymentStatus] = useState("");

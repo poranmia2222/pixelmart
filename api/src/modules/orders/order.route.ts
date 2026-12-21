@@ -98,6 +98,15 @@ sellerRouter.get(
   OrdersController.getSellerEarnings
 );
 
+sellerRouter.get(
+  "/orders/:id",
+  requireAuth,
+  requireNotBlocked,
+  requireRole("seller"),
+  validateRequest(orderIdParamSchema),
+  OrdersController.getSellerOrderById
+);
+
 export const SellerOrderRoutes = sellerRouter;
 
 const adminRouter = Router();

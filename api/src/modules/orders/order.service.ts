@@ -478,6 +478,12 @@ const getSellerEarnings = async (sellerId: string) => {
   return summary;
 };
 
+const getSellerOrder = async (sellerId: string, orderId: string) => {
+  const order = await Order.findOne({ _id: orderId, sellerId }).lean();
+  if (!order) throw notFound("Order not found");
+  return toSafeOrder(order);
+};
+
 const listAdminOrders = async (options: AdminListOrdersInput) => {
   const filter = buildOrderSearchFilter({}, options);
   const skip = (options.page - 1) * options.limit;
@@ -1047,6 +1053,7 @@ export const orderService = {
   getMyOrderBySessionId,
   listSellerOrders,
   getSellerEarnings,
+  getSellerOrder,
   listAdminOrders,
   getAdminOrderById,
   handleStripeWebhook,
