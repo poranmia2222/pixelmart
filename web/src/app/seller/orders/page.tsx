@@ -2,149 +2,76 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
-import Link from "next/link";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useSession } from "@/lib/auth-client";
-import {
-  getSellerEarnings,
-  getSellerOrders,
-  type OrderDetail,
-  type SellerEarningsSummary,
-} from "@/lib/orders";
+import { SellerShell } from "@/components/seller/seller-shell";
+import { getSellerOrders, type OrderDetail } from "@/lib/orders";
 
-export default function SellerOrdersPage() {
-  const router = useRouter();
-  const { data: session, isPending } = useSession();
+const money = (amount: number, currency = "usd") =>
+  (amount / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
+
+export default function SellerSalesPage() {
   const [orders, setOrders] = useState<OrderDetail[]>([]);
-  const [earnings, setEarnings] = useState<SellerEarningsSummary | null>(null);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [filter, setFilter] = useState("all");
 
   useEffect(() => {
-    if (isPending) return;
-    const user = session?.user as { role?: string } | undefined;
-    if (!user) {
-      router.replace("/login");
-      return;
-    }
-    if (user.role !== "seller") {
-      router.replace("/dashboard");
-      return;
-    }
+    void getSellerOrders(1, 100)
+      .then((result) => setOrders(result.items))
+      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load sales"))
+      .finally(() => setLoading(false));
+  }, []);
 
-    let active = true;
-    void Promise.all([getSellerOrders(page), getSellerEarnings()])
-      .then(([orderResult, earningsResult]) => {
-        if (!active) return;
-        setOrders(orderResult.items);
-        setTotalPages(orderResult.meta.totalPages);
-        setEarnings(earningsResult);
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(
-            loadError instanceof Error ? loadError.message : "Could not load seller data"
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isPending, session?.user, page, router]);
-
-  if (isPending || isLoading) {
-    return (
-      <main className="mx-auto flex min-h-[60vh] max-w-6xl items-center justify-center px-6">
-        <Loader2 className="size-5 animate-spin text-indigo-500" />
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="mx-auto max-w-6xl px-6 py-12">
-        <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      </main>
-    );
-  }
-
-  const currency = earnings?.currency ?? "usd";
-  const money = (amount: number) =>
-    (amount / 100).toLocaleString("en-US", {
-      style: "currency",
-      currency: currency.toUpperCase(),
-    });
+  const filtered = filter === "all" ? orders : orders.filter((order) => order.paymentStatus === filter);
+  const gross = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const refunded = orders.filter((order) => order.paymentStatus === "refunded").length;
+  const refundRate = orders.length ? ((refunded / orders.length) * 100).toFixed(1) : "0.0";
 
   return (
-    <main className="mx-auto max-w-6xl px-6 py-12">
-      <h1 className="text-3xl font-semibold tracking-tight">Seller orders</h1>
-      <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardHeader><CardTitle className="text-sm text-zinc-500">Total sales</CardTitle></CardHeader>
-          <CardContent className="text-2xl font-semibold">{money(earnings?.totals.grossPaidAmount ?? 0)}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm text-zinc-500">Paid orders</CardTitle></CardHeader>
-          <CardContent className="text-2xl font-semibold">{earnings?.paid.count ?? 0}</CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm text-zinc-500">Platform commission (10%)</CardTitle></CardHeader>
-          <CardContent className="text-2xl font-semibold">
-            {money(earnings?.totals.netPlatformFee ?? 0)}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader><CardTitle className="text-sm text-zinc-500">Seller earnings (90%)</CardTitle></CardHeader>
-          <CardContent className="text-2xl font-semibold">
-            {money(earnings?.totals.netSellerEarning ?? 0)}
-          </CardContent>
-        </Card>
-      </div>
-
-      <Card className="mt-8">
-        <CardHeader><CardTitle>Order history</CardTitle></CardHeader>
-        <CardContent>
-          {orders.length === 0 ? (
-            <p className="text-sm text-zinc-500">No seller orders found.</p>
-          ) : (
-            <div className="divide-y divide-zinc-100 dark:divide-zinc-800">
-              {orders.map((order) => (
-                <div key={order._id} className="flex flex-col gap-2 py-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <p className="font-medium">{order.orderNumber}</p>
-                    <p className="text-sm text-zinc-500">{order.items[0]?.productName}</p>
-                  </div>
-                  <div className="text-sm sm:text-right">
-                    <p className="font-medium capitalize">{order.paymentStatus.replaceAll("_", " ")}</p>
-                    <p className="text-zinc-500">{money(order.totalAmount)}</p>
-                    <Button asChild variant="outline" size="sm" className="mt-2">
-                      <Link href={`/seller/orders/${order._id}`}>Details</Link>
-                    </Button>
-                  </div>
-                </div>
-              ))}
+    <SellerShell title="Sales & Orders">
+      <main className="mx-auto max-w-[1180px] p-5 sm:p-8">
+        <div className="grid gap-4 md:grid-cols-3">
+          <Metric label="Orders" value={String(orders.length)} />
+          <Metric label="Gross Order Volume" value={money(gross)} />
+          <Metric label="Refund Rate" value={`${refundRate}%`} />
+        </div>
+        <section className="mt-5 overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <h2 className="font-semibold">Customer Orders</h2>
+            <select value={filter} onChange={(event) => setFilter(event.target.value)} className="h-9 rounded-lg border border-zinc-200 px-3 text-xs">
+              <option value="all">All Statuses</option><option value="paid">Paid</option><option value="pending">Pending</option><option value="refunded">Refunded</option>
+            </select>
+          </div>
+          {loading ? <div className="flex items-center justify-center py-20 text-sm text-zinc-500"><Loader2 className="mr-2 size-4 animate-spin" />Loading sales...</div> : error ? <p className="px-5 py-10 text-sm text-red-600">{error}</p> : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[760px] text-left text-sm">
+                <thead className="bg-zinc-50 text-[11px] uppercase text-zinc-500"><tr><th className="px-5 py-3">Order ID</th><th className="px-3 py-3">Product</th><th className="px-3 py-3">Buyer</th><th className="px-3 py-3">Date</th><th className="px-3 py-3">Amount</th><th className="px-5 py-3">Payment Status</th></tr></thead>
+                <tbody>
+                  {filtered.map((order) => (
+                    <tr key={order._id} className="border-t border-zinc-100">
+                      <td className="px-5 py-4 text-xs">#{order.orderNumber}</td>
+                      <td className="px-3 py-4">{order.items.map((item) => item.productName).join(", ")}</td>
+                      <td className="px-3 py-4 text-zinc-600">{String((order as OrderDetail & { buyerName?: string }).buyerName || "Marketplace buyer")}</td>
+                      <td className="px-3 py-4 text-xs text-zinc-600">{new Date(order.createdAt).toLocaleDateString()}</td>
+                      <td className="px-3 py-4 font-medium">{money(order.totalAmount, order.currency)}</td>
+                      <td className="px-5 py-4"><Status status={order.paymentStatus} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
-        </CardContent>
-      </Card>
-      {totalPages > 1 ? (
-        <div className="mt-6 flex items-center justify-between">
-          <Button variant="outline" disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</Button>
-          <span className="text-sm text-zinc-500">Page {page} of {totalPages}</span>
-          <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</Button>
-        </div>
-      ) : null}
-    </main>
+        </section>
+      </main>
+    </SellerShell>
   );
+}
+
+function Metric({ label, value }: { label: string; value: string }) {
+  return <div className="rounded-xl border border-zinc-200 bg-white p-5 shadow-sm"><p className="text-xs text-zinc-500">{label}</p><p className="mt-2 text-2xl font-semibold">{value}</p></div>;
+}
+
+function Status({ status }: { status: string }) {
+  const style = status === "paid" ? "bg-emerald-50 text-emerald-700" : status === "refunded" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700";
+  return <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{status.replaceAll("_", " ")}</span>;
 }

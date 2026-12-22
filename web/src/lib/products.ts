@@ -156,6 +156,62 @@ export async function getProducts(): Promise<Product[]> {
   return payload.data;
 }
 
+export async function getSellerProducts(
+  page = 1,
+  limit = 50,
+  q?: string,
+): Promise<PaginatedProductsResponse> {
+  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  if (q?.trim()) query.set("q", q.trim());
+  const response = await fetch(`${apiUrl}/api/v1/seller/products?${query.toString()}`, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: Product[];
+    meta?: PaginationMeta;
+  };
+  if (!response.ok || !payload.success || !Array.isArray(payload.data) || !payload.meta) {
+    throw new Error("Could not load seller products");
+  }
+  return { items: payload.data, meta: payload.meta };
+}
+
+export async function getSellerProduct(id: string): Promise<Product> {
+  const response = await fetch(`${apiUrl}/api/v1/seller/products/${id}`, {
+    credentials: "include",
+    headers: { Accept: "application/json" },
+  });
+  const payload = (await response.json()) as { success?: boolean; data?: Product; message?: string };
+  if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message || "Could not load product");
+  return payload.data;
+}
+
+export async function saveSellerProduct(
+  input: Record<string, unknown>,
+  id?: string,
+): Promise<Product> {
+  const response = await fetch(`${apiUrl}/api/v1/products${id ? `/${id}` : ""}`, {
+    method: id ? "PATCH" : "POST",
+    credentials: "include",
+    headers: { Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const payload = (await response.json()) as { success?: boolean; data?: Product; message?: string };
+  if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message || "Could not save product");
+  return payload.data;
+}
+
+export async function archiveSellerProduct(id: string): Promise<void> {
+  const response = await fetch(`${apiUrl}/api/v1/products/${id}`, {
+    method: "DELETE",
+    credentials: "include",
+  });
+  const payload = (await response.json()) as { success?: boolean; message?: string };
+  if (!response.ok || !payload.success) throw new Error(payload.message || "Could not archive product");
+}
+
 export function isValidImageUrl(url?: string | null): url is string {
   if (!url || typeof url !== "string") return false;
   try {

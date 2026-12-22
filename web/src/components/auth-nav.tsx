@@ -23,6 +23,7 @@ export function AuthNav() {
   if (
     AUTH_ROUTES.includes(pathname) ||
     pathname.startsWith("/admin") ||
+    pathname.startsWith("/seller") ||
     pathname.startsWith("/account")
   ) {
     return null;
