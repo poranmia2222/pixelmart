@@ -374,7 +374,7 @@ export function ExploreCatalog({
   };
 
   return (
-    <main ref={sectionTopRef} className="mx-auto max-w-6xl px-6 py-12">
+    <main ref={sectionTopRef} className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-12">
       <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
@@ -497,8 +497,8 @@ export function ExploreCatalog({
         </div>
       ) : null}
 
-      <div className="mt-8 grid gap-8 lg:grid-cols-[240px_1fr]">
-        <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-950">
+      <div className="mt-8 grid items-start gap-6 lg:grid-cols-[260px_minmax(0,1fr)] xl:gap-8">
+        <aside className="h-fit rounded-2xl border border-zinc-200 bg-white p-5 lg:sticky lg:top-24 dark:border-zinc-800 dark:bg-zinc-950">
           <div className="flex items-center gap-2 border-b border-zinc-100 pb-4 dark:border-zinc-800">
             <SlidersHorizontal className="size-4 text-zinc-500" />
             <h2 className="text-sm font-semibold text-zinc-950 dark:text-zinc-50">
@@ -510,7 +510,7 @@ export function ExploreCatalog({
             <legend className="text-xs font-semibold uppercase tracking-wider text-zinc-400">
               Categories
             </legend>
-            <div className="mt-3 space-y-2.5">
+            <div className="mt-3 max-h-64 space-y-1 overflow-y-auto pr-1">
               <label className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-600 dark:text-zinc-300">
                 <input
                   type="radio"
@@ -528,7 +528,7 @@ export function ExploreCatalog({
                 <label
                   key={item._id}
                   title={item.name}
-                  className="flex min-w-0 cursor-pointer items-center gap-2.5 text-sm text-zinc-600 dark:text-zinc-300"
+                  className="flex min-w-0 cursor-pointer items-start gap-2.5 rounded-lg px-1 py-2 text-sm leading-5 text-zinc-600 hover:bg-zinc-50 dark:text-zinc-300 dark:hover:bg-zinc-900"
                 >
                   <input
                     type="radio"
@@ -538,9 +538,9 @@ export function ExploreCatalog({
                       setCategory(item.slug);
                       setPage(1);
                     }}
-                    className="size-4 shrink-0 accent-indigo-600"
+                    className="mt-0.5 size-4 shrink-0 accent-indigo-600"
                   />
-                  <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                  <span className="min-w-0 flex-1 break-words">{item.name}</span>
                 </label>
               ))}
             </div>
@@ -618,7 +618,7 @@ export function ExploreCatalog({
 
         <section aria-busy={isLoading}>
           {isLoading ? (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {Array.from({ length: EXPLORE_PAGE_SIZE }).map((_, index) => (
                 <div
                   key={index}
@@ -627,7 +627,7 @@ export function ExploreCatalog({
               ))}
             </div>
           ) : visibleProducts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {visibleProducts.map((product) => (
                 <ExploreProductCard key={product._id} product={product} />
               ))}
@@ -735,7 +735,7 @@ function ExploreProductCard({ product }: { product: Product }) {
   const rating = hasRating ? Number(product.averageRating).toFixed(1) : "New";
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700">
+    <article className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-300 hover:-translate-y-0.5 hover:border-zinc-300 hover:shadow-lg dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700">
       <div className="relative aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900">
         {showImage && validThumbnail ? (
           <Image
@@ -765,10 +765,10 @@ function ExploreProductCard({ product }: { product: Product }) {
       </div>
 
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="text-sm font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-50">
+        <h3 className="line-clamp-2 text-sm font-semibold leading-snug tracking-tight text-zinc-950 dark:text-zinc-50">
           {product.name}
         </h3>
-        <p className="mt-1.5 truncate text-xs text-zinc-400">
+        <p className="mt-1.5 line-clamp-1 text-xs text-zinc-400">
           by PixelMart creator · {productMeta(product)}
         </p>
 

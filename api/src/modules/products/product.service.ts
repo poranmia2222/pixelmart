@@ -92,9 +92,25 @@ const buildListFilter = async (
     if (/^[0-9a-fA-F]{24}$/.test(options.category)) {
       filter.categoryId = options.category;
     } else {
+      const normalized = generateSlug(options.category);
+      const slugCandidates = [
+        normalized,
+        normalized.endsWith("s") ? normalized.slice(0, -1) : `${normalized}s`,
+      ].filter((value, index, values) => value && values.indexOf(value) === index);
+      const nameCandidates = [
+        options.category,
+        options.category.endsWith("s")
+          ? options.category.slice(0, -1)
+          : `${options.category}s`,
+      ].filter((value, index, values) => value && values.indexOf(value) === index);
       const category = await Category.findOne({
-        slug: options.category,
         isActive: true,
+        $or: [
+          { slug: { $in: slugCandidates } },
+          ...nameCandidates.map((name) => ({
+            name: { $regex: `^${escapeRegex(name)}$`, $options: "i" },
+          })),
+        ],
       })
         .select("_id")
         .lean();
