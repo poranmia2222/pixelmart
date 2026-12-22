@@ -64,6 +64,7 @@ export const createStripeCheckoutSession = async (
     return await getApiClient().checkout.sessions.create(
       {
         mode: "payment",
+        managed_payments: { enabled: false },
         line_items: [
           {
             price_data: {
