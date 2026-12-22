@@ -56,6 +56,9 @@ export function SellerShell({ children, title }: { children: React.ReactNode; ti
         }
         setCanonicalUser(user);
       })
+      .catch(() => {
+        if (active) router.replace("/login");
+      })
       .finally(() => {
         if (active) setCheckingRole(false);
       });
@@ -92,6 +95,12 @@ export function SellerShell({ children, title }: { children: React.ReactNode; ti
             );
           })}
         </nav>
+        <div className="m-4 border-t border-zinc-100 pt-4">
+          <Link href="/" className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-zinc-600 hover:bg-zinc-100">
+            <Package className="size-[18px]" />
+            Browse Marketplace
+          </Link>
+        </div>
       </aside>
       <div className="md:pl-[250px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-zinc-200 bg-white/95 px-5 backdrop-blur sm:px-8">
