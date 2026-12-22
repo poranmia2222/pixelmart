@@ -102,6 +102,15 @@ const productSchema = new Schema<IProduct>(
       min: 0,
       max: 5,
     },
+    totalReviews: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isInteger,
+        message: "Total reviews must be an integer",
+      },
+    },
   },
   {
     timestamps: true,

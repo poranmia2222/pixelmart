@@ -21,8 +21,8 @@ export const notFound = (message = "Resource not found") =>
 export const conflict = (message: string, code = "CONFLICT") =>
   new AppError(message, 409, code);
 
-export const forbidden = (message = "Forbidden") =>
-  new AppError(message, 403, "FORBIDDEN");
+export const forbidden = (message = "Forbidden", code = "FORBIDDEN") =>
+  new AppError(message, 403, code);
 
 export const upstream = (message = "Payment provider request failed") =>
   new AppError(message, 502, "UPSTREAM_ERROR");

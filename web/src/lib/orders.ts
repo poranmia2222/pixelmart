@@ -1,5 +1,8 @@
 const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 
+// Must match the maximum `limit` accepted by the backend order list schemas.
+export const MAX_ORDERS_PAGE_LIMIT = 50;
+
 export interface CheckoutOrder {
   _id: string;
   [key: string]: unknown;
@@ -22,11 +25,28 @@ export interface OrderDetail {
     price: number;
     quantity: number;
   }>;
+  subtotal: number;
   totalAmount: number;
+  platformFee: number;
+  sellerEarning: number;
+  refundedAmount: number;
   currency: string;
   paymentStatus: string;
   orderStatus: string;
+  buyerId?: string;
+  sellerId?: string;
+  stripeCheckoutSessionId?: string;
+  /** Admin order responses only. */
+  stripePaymentIntentId?: string;
+  /** Admin order responses only. */
+  stripeChargeId?: string;
   createdAt: string;
+  updatedAt?: string;
+  paidAt?: string | null;
+  failedAt?: string | null;
+  partialRefundedAt?: string | null;
+  refundedAt?: string | null;
+  failureReason?: string | null;
   [key: string]: unknown;
 }
 

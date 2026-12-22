@@ -8,6 +8,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useSession } from "@/lib/auth-client";
+import { formatMoney, netOrderAmounts, paymentStatusHint } from "@/lib/order-money";
 import {
   getDownloadFile,
   getDownloadGrant,
@@ -83,7 +84,10 @@ export function CustomerOrderDetail({
     setIsDownloading(true);
     setError("");
     try {
-      const file = await getDownloadFile(grant.downloadUrl);
+      // Grants expire after 5 minutes; request a fresh one at click time.
+      const freshGrant = await getDownloadGrant(orderId);
+      setGrant(freshGrant);
+      const file = await getDownloadFile(freshGrant.downloadUrl);
       window.location.assign(file.url);
     } catch (downloadError) {
       setError(
@@ -117,6 +121,7 @@ export function CustomerOrderDetail({
   if (!order) return null;
 
   const item = order.items[0];
+  const amounts = netOrderAmounts(order);
 
   return (
     <main className="mx-auto max-w-3xl px-6 py-12">
@@ -155,6 +160,9 @@ export function CustomerOrderDetail({
                 {order.paymentStatus.replaceAll("_", " ")}
               </dd>
             </div>
+            <p className="-mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+              {paymentStatusHint(order.paymentStatus)}
+            </p>
             <div className="flex items-center justify-between gap-4">
               <dt className="text-zinc-500">Status</dt>
               <dd className="font-medium capitalize">{order.orderStatus}</dd>
@@ -162,12 +170,31 @@ export function CustomerOrderDetail({
             <div className="flex items-center justify-between gap-4">
               <dt className="text-zinc-500">Total</dt>
               <dd className="font-medium">
-                {(order.totalAmount / 100).toLocaleString("en-US", {
-                  style: "currency",
-                  currency: order.currency.toUpperCase(),
-                })}
+                {formatMoney(order.totalAmount, order.currency)}
               </dd>
             </div>
+            {amounts.refunded > 0 ? (
+              <>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-zinc-500">Refunded</dt>
+                  <dd className="font-medium text-red-600">
+                    -{formatMoney(amounts.refunded, order.currency)}
+                  </dd>
+                </div>
+                <div className="flex items-center justify-between gap-4">
+                  <dt className="text-zinc-500">Net paid</dt>
+                  <dd className="font-medium">
+                    {formatMoney(amounts.netGross, order.currency)}
+                  </dd>
+                </div>
+              </>
+            ) : null}
+            {order.failureReason ? (
+              <div className="flex items-center justify-between gap-4">
+                <dt className="text-zinc-500">Failure reason</dt>
+                <dd className="font-medium capitalize">{order.failureReason.replaceAll("_", " ")}</dd>
+              </div>
+            ) : null}
           </dl>
 
           {grant ? (

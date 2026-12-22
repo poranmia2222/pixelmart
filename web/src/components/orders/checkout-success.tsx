@@ -21,8 +21,10 @@ export function CheckoutSuccess({
   const router = useRouter();
   const { data: session, isPending: isSessionPending } = useSession();
   const [order, setOrder] = useState<OrderDetail | null>(null);
-  const [error, setError] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState(() =>
+    sessionId ? "" : "No Stripe Checkout session ID was provided."
+  );
+  const [isLoading, setIsLoading] = useState(Boolean(sessionId));
 
   useEffect(() => {
     if (isSessionPending) return;
@@ -30,15 +32,9 @@ export function CheckoutSuccess({
       router.replace("/login");
       return;
     }
-    if (!sessionId) {
-      setError("No Stripe Checkout session ID was provided.");
-      setIsLoading(false);
-      return;
-    }
+    if (!sessionId) return;
 
     let active = true;
-    setIsLoading(true);
-    setError("");
 
     void getOrderBySession(sessionId)
       .then((orderDetail) => {

@@ -5,23 +5,39 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Loader2, Search } from "lucide-react";
 
 import { BuyerShell } from "@/components/buyer/buyer-shell";
-import { getMyOrders, type OrderDetail } from "@/lib/orders";
-
-const money = (amount: number, currency = "usd") =>
-  (amount / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
+import { formatMoney, paymentStatusHint, sumNetOrderAmounts } from "@/lib/order-money";
+import { getMyOrders, MAX_ORDERS_PAGE_LIMIT, type OrderDetail } from "@/lib/orders";
 
 export default function BuyerPurchasesPage() {
   const [orders, setOrders] = useState<OrderDetail[]>([]);
   const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void getMyOrders(1, 100)
-      .then((result) => setOrders(result.items))
-      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load purchases"))
-      .finally(() => setLoading(false));
-  }, []);
+    let active = true;
+    void getMyOrders(page, MAX_ORDERS_PAGE_LIMIT)
+      .then((result) => {
+        if (active) {
+          setOrders(result.items);
+          setTotalPages(result.meta.totalPages);
+          setError("");
+        }
+      })
+      .catch((loadError) => {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Could not load purchases");
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [page]);
 
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
@@ -34,7 +50,8 @@ export default function BuyerPurchasesPage() {
     );
   }, [orders, query]);
 
-  const total = orders.reduce((sum, order) => sum + order.totalAmount, 0);
+  const totals = sumNetOrderAmounts(orders);
+  const currency = orders[0]?.currency || "usd";
 
   return (
     <BuyerShell title="My Purchases">
@@ -55,16 +72,16 @@ export default function BuyerPurchasesPage() {
         </div>
 
         <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-100 px-5 py-4">
             <h2 className="font-semibold">Purchased Products ({filtered.length})</h2>
-            <p className="text-xs text-zinc-500">Total: {money(total)}</p>
+            <p className="text-xs text-zinc-500">Net paid (after refunds): {formatMoney(totals.netGross, currency)}</p>
           </div>
           {loading ? (
             <div className="flex items-center justify-center py-20 text-sm text-zinc-500"><Loader2 className="mr-2 size-4 animate-spin" />Loading purchases...</div>
           ) : error ? (
             <p className="px-5 py-10 text-sm text-red-600">{error}</p>
           ) : filtered.length === 0 ? (
-            <p className="px-5 py-16 text-center text-sm text-zinc-500">No purchases match your search.</p>
+            <p className="px-5 py-16 text-center text-sm text-zinc-500">{orders.length === 0 ? "You have no orders yet." : "No purchases match your search."}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[780px] text-left text-sm">
@@ -98,14 +115,17 @@ export default function BuyerPurchasesPage() {
                         </td>
                         <td className="px-3 py-4 text-xs">#{order.orderNumber}</td>
                         <td className="px-3 py-4 text-xs text-zinc-600">{new Date(order.createdAt).toLocaleDateString()}</td>
-                        <td className="px-3 py-4 font-medium">{money(item.price, order.currency)}</td>
+                        <td className="px-3 py-4 font-medium">{formatMoney(item.price, order.currency)}</td>
                         <td className="px-3 py-4">
-                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                          <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-semibold ${
                             order.paymentStatus === "paid" ? "bg-emerald-50 text-emerald-700" :
-                            order.paymentStatus === "refunded" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
+                            order.paymentStatus === "partially_refunded" ? "bg-amber-50 text-amber-700" :
+                            order.paymentStatus === "refunded" || order.paymentStatus === "failed" ? "bg-red-50 text-red-700" :
+                            "bg-amber-50 text-amber-700"
                           }`}>
                             {order.paymentStatus.replaceAll("_", " ")}
                           </span>
+                          <p className="mt-1 text-[11px] text-zinc-500">{paymentStatusHint(order.paymentStatus)}</p>
                         </td>
                         <td className="px-5 py-4 text-right">
                           {["paid", "partially_refunded"].includes(order.paymentStatus) ? (
@@ -123,6 +143,13 @@ export default function BuyerPurchasesPage() {
               </table>
             </div>
           )}
+          {totalPages > 1 ? (
+            <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500">
+              <button type="button" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((v) => v - 1); }} className="rounded-md border border-zinc-200 px-3 py-1.5 disabled:opacity-50">Previous</button>
+              <span>Page {page} of {totalPages}</span>
+              <button type="button" disabled={page >= totalPages || loading} onClick={() => { setLoading(true); setPage((v) => v + 1); }} className="rounded-md border border-zinc-200 px-3 py-1.5 disabled:opacity-50">Next</button>
+            </div>
+          ) : null}
         </section>
       </main>
     </BuyerShell>

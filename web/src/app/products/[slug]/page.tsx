@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
 
+import { ProductReviews } from "@/components/reviews/product-reviews";
 import { Button } from "@/components/ui/button";
 import { CheckoutButton } from "@/components/orders/checkout-button";
 import {
@@ -147,6 +148,8 @@ async function ProductDetail({
           </p>
         </div>
       </div>
+
+      <ProductReviews productId={product._id} />
     </main>
   );
 }

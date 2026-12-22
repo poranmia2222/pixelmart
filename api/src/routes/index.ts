@@ -12,6 +12,11 @@ import {
   SellerOrderRoutes,
 } from "../modules/orders/order.route.js";
 import { SellerApplicationRoutes } from "../modules/seller-applications/sellerApplication.route.js";
+import {
+  AdminReviewRoutes,
+  ReviewRoutes,
+  SellerReviewRoutes,
+} from "../modules/reviews/review.route.js";
 
 const router = Router();
 
@@ -51,6 +56,18 @@ const moduleRoutes = [
   {
     path: "/seller-applications",
     route: SellerApplicationRoutes,
+  },
+  {
+    path: "/reviews",
+    route: ReviewRoutes,
+  },
+  {
+    path: "/seller",
+    route: SellerReviewRoutes,
+  },
+  {
+    path: "/admin",
+    route: AdminReviewRoutes,
   },
 ];
 

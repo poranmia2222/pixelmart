@@ -37,8 +37,6 @@ export default function AdminOrdersPage() {
     }
 
     let active = true;
-    setIsLoading(true);
-    setError("");
     void getAdminOrders(page, 20, {
       paymentStatus: paymentStatus || undefined,
       status: orderStatus || undefined,
@@ -47,6 +45,7 @@ export default function AdminOrdersPage() {
         if (!active) return;
         setOrders(result.items);
         setTotalPages(result.meta.totalPages);
+        setError("");
       })
       .catch((loadError) => {
         if (active) {
@@ -78,6 +77,7 @@ export default function AdminOrdersPage() {
         <select
           value={paymentStatus}
           onChange={(event) => {
+            setIsLoading(true);
             setPaymentStatus(event.target.value);
             setPage(1);
           }}
@@ -92,6 +92,7 @@ export default function AdminOrdersPage() {
         <select
           value={orderStatus}
           onChange={(event) => {
+            setIsLoading(true);
             setOrderStatus(event.target.value);
             setPage(1);
           }}
@@ -139,9 +140,9 @@ export default function AdminOrdersPage() {
 
       {totalPages > 1 ? (
         <div className="mt-8 flex items-center justify-between">
-          <Button variant="outline" disabled={page <= 1} onClick={() => setPage((v) => v - 1)}>Previous</Button>
+          <Button variant="outline" disabled={page <= 1} onClick={() => { setIsLoading(true); setPage((v) => v - 1); }}>Previous</Button>
           <span className="text-sm text-zinc-500">Page {page} of {totalPages}</span>
-          <Button variant="outline" disabled={page >= totalPages} onClick={() => setPage((v) => v + 1)}>Next</Button>
+          <Button variant="outline" disabled={page >= totalPages} onClick={() => { setIsLoading(true); setPage((v) => v + 1); }}>Next</Button>
         </div>
       ) : null}
     </main>

@@ -15,6 +15,7 @@ export interface Product {
   status?: string;
   totalSales?: number;
   averageRating?: number;
+  totalReviews?: number;
 }
 
 export interface PaginationMeta {

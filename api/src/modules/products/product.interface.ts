@@ -22,6 +22,7 @@ export interface IProduct {
   rejectionReason?: string;
   totalSales: number;
   averageRating: number;
+  totalReviews: number;
   createdAt?: Date;
   updatedAt?: Date;
 }
