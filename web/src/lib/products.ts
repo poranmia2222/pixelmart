@@ -199,8 +199,33 @@ export async function saveSellerProduct(
     headers: { Accept: "application/json", "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  const payload = (await response.json()) as { success?: boolean; data?: Product; message?: string };
-  if (!response.ok || !payload.success || !payload.data) throw new Error(payload.message || "Could not save product");
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: Product;
+    message?: string;
+    errors?: unknown;
+  };
+  if (!response.ok || !payload.success || !payload.data) {
+    const detailMessage =
+      Array.isArray(payload.errors)
+        ? payload.errors
+            .map((detail) => {
+              if (typeof detail === "string") return detail;
+              if (
+                detail &&
+                typeof detail === "object" &&
+                "message" in detail &&
+                typeof detail.message === "string"
+              ) {
+                return detail.message;
+              }
+              return "";
+            })
+            .filter(Boolean)
+            .join(", ")
+        : "";
+    throw new Error(payload.message || detailMessage || "Could not save product");
+  }
   return payload.data;
 }
 

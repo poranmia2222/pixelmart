@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Bell, CircleDollarSign, LayoutDashboard, Package, PlusCircle, ReceiptText, Star, UserRound } from "lucide-react";
 
-import { useSession } from "@/lib/auth-client";
+import { authClient, useSession } from "@/lib/auth-client";
+import { useState } from "react";
 
 const NAV_ITEMS = [
   { href: "/seller", label: "Overview", icon: LayoutDashboard },
@@ -21,16 +22,52 @@ export function SellerShell({ children, title }: { children: React.ReactNode; ti
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
+  const [canonicalUser, setCanonicalUser] = useState<{
+    name?: string;
+    email?: string;
+    image?: string;
+    role?: string;
+  } | null>(null);
+  const [checkingRole, setCheckingRole] = useState(true);
 
   useEffect(() => {
     if (isPending) return;
-    const user = session?.user as { role?: string } | undefined;
-    if (!user) router.replace("/login");
-    else if (user.role !== "seller") router.replace("/dashboard");
-  }, [isPending, session, router]);
+    let active = true;
+    setCheckingRole(true);
+    if (!session?.user) {
+      router.replace("/login");
+      return;
+    }
 
-  if (isPending) return <main className="min-h-screen bg-[#f7f8fa]" />;
-  const user = session?.user as { name?: string; email?: string; image?: string } | undefined;
+    void authClient
+      .getSession({ query: { disableCookieCache: true } })
+      .then((result) => {
+        if (!active) return;
+        const user = result.data?.user as
+          | { name?: string; email?: string; image?: string; role?: string }
+          | undefined;
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
+        if (user.role !== "seller") {
+          router.replace("/dashboard");
+          return;
+        }
+        setCanonicalUser(user);
+      })
+      .finally(() => {
+        if (active) setCheckingRole(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [isPending, session?.user, router]);
+
+  if (isPending || checkingRole) return <main className="min-h-screen bg-[#f7f8fa]" />;
+  if (!canonicalUser) return null;
+  const user = canonicalUser;
 
   return (
     <div className="min-h-screen bg-[#f7f8fa] text-zinc-950">
