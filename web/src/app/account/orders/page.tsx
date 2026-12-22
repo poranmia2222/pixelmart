@@ -1,171 +1,130 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { Download, Loader2, Search } from "lucide-react";
 
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useSession } from "@/lib/auth-client";
+import { BuyerShell } from "@/components/buyer/buyer-shell";
 import { getMyOrders, type OrderDetail } from "@/lib/orders";
 
-const PAGE_SIZE = 20;
+const money = (amount: number, currency = "usd") =>
+  (amount / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
 
-export default function BuyerOrdersPage() {
-  const router = useRouter();
-  const { data: session, isPending: isSessionPending } = useSession();
+export default function BuyerPurchasesPage() {
   const [orders, setOrders] = useState<OrderDetail[]>([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
-  const [total, setTotal] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    if (isSessionPending) return;
-    if (!session?.user) {
-      router.replace("/login");
-      return;
-    }
+    void getMyOrders(1, 100)
+      .then((result) => setOrders(result.items))
+      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load purchases"))
+      .finally(() => setLoading(false));
+  }, []);
 
-    let active = true;
-    setIsLoading(true);
-    setError("");
-    void getMyOrders(page, PAGE_SIZE)
-      .then((result) => {
-        if (!active) return;
-        setOrders(result.items);
-        setTotalPages(result.meta.totalPages);
-        setTotal(result.meta.total);
-      })
-      .catch((loadError) => {
-        if (active) {
-          setError(
-            loadError instanceof Error ? loadError.message : "Could not load orders"
-          );
-        }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [isSessionPending, session?.user, page, router]);
-
-  if (isSessionPending) {
-    return (
-      <main className="mx-auto flex min-h-[60vh] max-w-5xl items-center justify-center px-6">
-        <Loader2 className="size-5 animate-spin text-indigo-500" />
-      </main>
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    if (!needle) return orders;
+    return orders.filter((order) =>
+      [order.orderNumber, ...order.items.map((item) => item.productName)]
+        .join(" ")
+        .toLowerCase()
+        .includes(needle),
     );
-  }
+  }, [orders, query]);
+
+  const total = orders.reduce((sum, order) => sum + order.totalAmount, 0);
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12">
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
-          Account
-        </p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">My orders</h1>
-        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          {total} {total === 1 ? "order" : "orders"}
-        </p>
-      </div>
-
-      {error ? (
-        <Alert variant="destructive" className="mt-6">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-
-      {isLoading ? (
-        <div className="mt-8 flex items-center gap-2 text-sm text-zinc-500">
-          <Loader2 className="size-4 animate-spin" />
-          Loading orders...
+    <BuyerShell title="My Purchases">
+      <main className="mx-auto max-w-[1180px] p-5 sm:p-8">
+        <div className="mb-5 flex flex-col gap-3 rounded-xl border border-zinc-200 bg-white p-4 shadow-sm sm:flex-row">
+          <label className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-zinc-400" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="Search by product or order ID..."
+              className="h-10 w-full rounded-lg border border-zinc-200 pl-9 pr-3 text-sm outline-none focus:border-indigo-500"
+            />
+          </label>
+          <Link href="/account/downloads" className="grid h-10 place-items-center rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white">
+            <Download className="mr-2 inline size-4" /> Go to Downloads
+          </Link>
         </div>
-      ) : orders.length === 0 ? (
-        <Card className="mt-8">
-          <CardContent className="py-12 text-center">
-            <p className="font-medium">No orders yet</p>
-            <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-              Orders created through checkout will appear here.
-            </p>
-            <Button asChild className="mt-5">
-              <Link href="/explore">Browse products</Link>
-            </Button>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="mt-8 space-y-4">
-          {orders.map((order) => {
-            const item = order.items[0];
-            return (
-              <Card key={order._id}>
-                <CardHeader>
-                  <CardTitle className="text-base">{order.orderNumber}</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                  <dl className="grid gap-2 text-sm">
-                    <div>
-                      <dt className="text-zinc-500">Product</dt>
-                      <dd className="font-medium">{item?.productName ?? "Product"}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-zinc-500">Payment</dt>
-                      <dd className="font-medium capitalize">
-                        {order.paymentStatus.replaceAll("_", " ")}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-zinc-500">Date</dt>
-                      <dd>{new Date(order.createdAt).toLocaleDateString()}</dd>
-                    </div>
-                  </dl>
-                  <div className="flex items-center gap-3">
-                    <span className="font-semibold">
-                      {(order.totalAmount / 100).toLocaleString("en-US", {
-                        style: "currency",
-                        currency: order.currency.toUpperCase(),
-                      })}
-                    </span>
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={`/account/orders/${order._id}`}>Details</Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
 
-      {totalPages > 1 ? (
-        <nav
-          aria-label="Order history pagination"
-          className="mt-8 flex items-center justify-between"
-        >
-          <Button
-            variant="outline"
-            disabled={page <= 1}
-            onClick={() => setPage((current) => Math.max(1, current - 1))}
-          >
-            <ChevronLeft className="size-4" /> Previous
-          </Button>
-          <span className="text-sm text-zinc-500">
-            Page {page} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            disabled={page >= totalPages}
-            onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
-          >
-            Next <ChevronRight className="size-4" />
-          </Button>
-        </nav>
-      ) : null}
-    </main>
+        <section className="overflow-hidden rounded-xl border border-zinc-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-4">
+            <h2 className="font-semibold">Purchased Products ({filtered.length})</h2>
+            <p className="text-xs text-zinc-500">Total: {money(total)}</p>
+          </div>
+          {loading ? (
+            <div className="flex items-center justify-center py-20 text-sm text-zinc-500"><Loader2 className="mr-2 size-4 animate-spin" />Loading purchases...</div>
+          ) : error ? (
+            <p className="px-5 py-10 text-sm text-red-600">{error}</p>
+          ) : filtered.length === 0 ? (
+            <p className="px-5 py-16 text-center text-sm text-zinc-500">No purchases match your search.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] text-left text-sm">
+                <thead className="bg-zinc-50 text-[11px] uppercase text-zinc-500">
+                  <tr>
+                    <th className="px-5 py-3 font-semibold">Product</th>
+                    <th className="px-3 py-3 font-semibold">Order ID</th>
+                    <th className="px-3 py-3 font-semibold">Date</th>
+                    <th className="px-3 py-3 font-semibold">Price</th>
+                    <th className="px-3 py-3 font-semibold">Payment Status</th>
+                    <th className="px-5 py-3 text-right font-semibold">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.flatMap((order) =>
+                    order.items.map((item, index) => (
+                      <tr key={`${order._id}-${item.productId}-${index}`} className="border-t border-zinc-100">
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            {item.thumbnail ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={item.thumbnail} alt="" className="size-11 rounded-md object-cover" />
+                            ) : (
+                              <span className="grid size-11 place-items-center rounded-md bg-indigo-50 text-indigo-600">P</span>
+                            )}
+                            <div>
+                              <p className="font-medium">{item.productName}</p>
+                              <p className="text-xs text-zinc-500">{order.items.length > 1 ? `${order.items.length} items in order` : "Digital purchase"}</p>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="px-3 py-4 text-xs">#{order.orderNumber}</td>
+                        <td className="px-3 py-4 text-xs text-zinc-600">{new Date(order.createdAt).toLocaleDateString()}</td>
+                        <td className="px-3 py-4 font-medium">{money(item.price, order.currency)}</td>
+                        <td className="px-3 py-4">
+                          <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                            order.paymentStatus === "paid" ? "bg-emerald-50 text-emerald-700" :
+                            order.paymentStatus === "refunded" ? "bg-red-50 text-red-700" : "bg-amber-50 text-amber-700"
+                          }`}>
+                            {order.paymentStatus.replaceAll("_", " ")}
+                          </span>
+                        </td>
+                        <td className="px-5 py-4 text-right">
+                          {["paid", "partially_refunded"].includes(order.paymentStatus) ? (
+                            <Link href={`/account/orders/${order._id}`} className="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600">
+                              <Download className="size-3.5" /> Download
+                            </Link>
+                          ) : (
+                            <Link href={`/account/orders/${order._id}`} className="text-xs text-zinc-500">Details</Link>
+                          )}
+                        </td>
+                      </tr>
+                    )),
+                  )}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      </main>
+    </BuyerShell>
   );
 }

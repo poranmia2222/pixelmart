@@ -24,7 +24,7 @@ const NAV_ITEMS = [
   { href: "/admin/orders", label: "Orders Management", icon: Boxes },
   { href: "/admin/payments", label: "Payments", icon: WalletCards },
   { href: "/admin/reviews", label: "Reviews Management", icon: Star },
-  { href: "/dashboard", label: "Profile", icon: ReceiptText },
+  { href: "/account/profile", label: "Profile", icon: ReceiptText },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -91,7 +91,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <nav className="flex overflow-x-auto border-b border-zinc-200 bg-white px-3 md:hidden dark:border-zinc-800 dark:bg-zinc-950">
-          {NAV_ITEMS.filter((item) => item.href !== "/dashboard").map((item) => (
+          {NAV_ITEMS.map((item) => (
             <Link
               key={item.href}
               href={item.href}

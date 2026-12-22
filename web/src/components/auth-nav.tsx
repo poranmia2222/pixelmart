@@ -20,7 +20,11 @@ export function AuthNav() {
   const pathname = usePathname();
   const { data: session, isPending } = useSession();
 
-  if (AUTH_ROUTES.includes(pathname) || pathname.startsWith("/admin")) {
+  if (
+    AUTH_ROUTES.includes(pathname) ||
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/account")
+  ) {
     return null;
   }
 
@@ -67,6 +71,9 @@ export function AuthNav() {
               </span>
               <Button variant="ghost" size="sm" asChild>
                 <Link href="/dashboard">Dashboard</Link>
+              </Button>
+              <Button variant="ghost" size="sm" asChild>
+                <Link href="/account/profile">Profile</Link>
               </Button>
               {(session.user as { role?: string }).role === "admin" ? (
                 <Button variant="ghost" size="sm" asChild>

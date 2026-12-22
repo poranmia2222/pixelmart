@@ -37,6 +37,21 @@ const createAuth = () => {
           defaultValue: false,
           input: false,
         },
+        phone: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        location: {
+          type: "string",
+          required: false,
+          input: true,
+        },
+        bio: {
+          type: "string",
+          required: false,
+          input: true,
+        },
       },
     },
     session: {
