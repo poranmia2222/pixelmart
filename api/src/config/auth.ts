@@ -63,9 +63,10 @@ const createAuth = () => {
       },
     },
     advanced: {
+      useSecureCookies: env.NODE_ENV === "production",
       defaultCookieAttributes: {
         httpOnly: true,
-        sameSite: "lax",
+        sameSite: env.NODE_ENV === "production" ? "none" : "lax",
         secure: env.NODE_ENV === "production",
       },
     },
