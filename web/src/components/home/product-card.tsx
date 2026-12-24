@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight, Star } from "lucide-react";
@@ -18,12 +18,8 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
-  const [imageError, setImageError] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const validThumbnail = isValidImageUrl(product.thumbnail) ? product.thumbnail : null;
-
-  useEffect(() => {
-    setImageError(false);
-  }, [product.thumbnail]);
 
   const hasRating = Number(product.averageRating ?? 0) > 0;
   const rating = hasRating ? Number(product.averageRating).toFixed(1) : "New";
@@ -32,14 +28,14 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <article className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700">
       <div className="relative aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900">
-        {validThumbnail && !imageError ? (
+        {validThumbnail && failedThumbnail !== validThumbnail ? (
           <Image
             src={validThumbnail}
             alt={product.name}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
             className="object-cover transition duration-500 group-hover:scale-105"
-            onError={() => setImageError(true)}
+            onError={() => setFailedThumbnail(validThumbnail)}
           />
         ) : (
           <Image

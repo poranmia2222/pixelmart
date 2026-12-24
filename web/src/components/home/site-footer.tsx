@@ -15,17 +15,17 @@ const FOOTER_COLUMNS = [
     links: [
       { label: "Become a Seller", href: "/become-a-seller" },
       { label: "Buyer Dashboard", href: "/dashboard" },
-      { label: "Seller Studio", href: "/dashboard" },
-      { label: "Admin Console", href: "/dashboard" },
+      { label: "Seller Studio", href: "/seller" },
+      { label: "Admin Console", href: "/admin" },
     ],
   },
   {
     title: "Support",
     links: [
-      { label: "Standard & Commercial Licenses", href: "/#why" },
-      { label: "Refund Policy", href: "/#why" },
-      { label: "Review Guidelines", href: "/#why" },
-      { label: "Sign In / Register", href: "/login" },
+      { label: "About PixelMart", href: "/about" },
+      { label: "Contact & Support", href: "/contact" },
+      { label: "Privacy Policy", href: "/privacy" },
+      { label: "Terms of Service", href: "/terms" },
     ],
   },
 ];

@@ -132,6 +132,8 @@ export const listProductsQuerySchema = z.object({
       category: z.string().trim().min(1).max(100).optional(),
       minPrice: z.coerce.number().int().nonnegative().optional(),
       maxPrice: z.coerce.number().int().nonnegative().optional(),
+      minRating: z.coerce.number().min(0).max(5).optional(),
+      format: z.string().trim().max(200).optional(),
       tags: z.string().trim().max(200).optional(),
       sort: z
         .enum(["newest", "oldest", "price_asc", "price_desc", "popular", "rating"])

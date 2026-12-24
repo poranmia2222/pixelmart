@@ -17,6 +17,12 @@ import {
   ReviewRoutes,
   SellerReviewRoutes,
 } from "../modules/reviews/review.route.js";
+import { UserRoutes } from "../modules/users/user.route.js";
+import {
+  ProductRecommendationsRoutes,
+  RecommendationsRoutes,
+} from "../modules/recommendations/recommendation.route.js";
+import { UploadRoutes } from "../modules/uploads/upload.route.js";
 
 const router = Router();
 
@@ -68,6 +74,22 @@ const moduleRoutes = [
   {
     path: "/admin",
     route: AdminReviewRoutes,
+  },
+  {
+    path: "/users",
+    route: UserRoutes,
+  },
+  {
+    path: "/recommendations",
+    route: RecommendationsRoutes,
+  },
+  {
+    path: "/products",
+    route: ProductRecommendationsRoutes,
+  },
+  {
+    path: "/uploads",
+    route: UploadRoutes,
   },
 ];
 

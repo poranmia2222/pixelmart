@@ -16,6 +16,7 @@ export interface Product {
   totalSales?: number;
   averageRating?: number;
   totalReviews?: number;
+  seller?: { name?: string; image?: string | null } | null;
 }
 
 export interface PaginationMeta {
@@ -51,6 +52,8 @@ export interface ProductQueryParams {
   category?: string;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  format?: string;
   tags?: string;
   sort?: ProductSortOption;
 }
@@ -79,6 +82,10 @@ export async function getProductsPage(
   if (params.maxPrice !== undefined && params.maxPrice >= 0) {
     query.set("maxPrice", String(Math.floor(params.maxPrice)));
   }
+  if (params.minRating !== undefined && params.minRating > 0) {
+    query.set("minRating", String(params.minRating));
+  }
+  if (params.format?.trim()) query.set("format", params.format.trim());
   if (params.tags?.trim()) query.set("tags", params.tags.trim());
   if (params.sort) query.set("sort", params.sort);
 
@@ -154,6 +161,94 @@ export async function getProducts(): Promise<Product[]> {
     return [];
   }
 
+  return payload.data;
+}
+
+export async function getProductBySlug(slug: string): Promise<Product | null> {
+  const response = await fetch(
+    `${apiUrl}/api/v1/products/slug/${encodeURIComponent(slug)}`,
+    {
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    }
+  );
+
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Failed to fetch product (${response.status})`);
+  }
+
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: Product;
+  };
+
+  return payload.success && payload.data ? payload.data : null;
+}
+
+export async function getRecommendations(
+  options: { productId?: string; category?: string; limit?: number } = {}
+): Promise<Product[]> {
+  const query = new URLSearchParams();
+  if (options.productId) query.set("productId", options.productId);
+  if (options.category) query.set("category", options.category);
+  query.set("limit", String(options.limit ?? 4));
+
+  const response = await fetch(`${apiUrl}/api/v1/recommendations?${query.toString()}`, {
+    cache: "no-store",
+    headers: { Accept: "application/json" },
+  });
+  if (!response.ok) return [];
+  const payload = (await response.json()) as { success?: boolean; data?: Product[] };
+  return payload.success && Array.isArray(payload.data) ? payload.data : [];
+}
+
+export async function uploadPublicImage(file: File): Promise<{ url: string }> {
+  const response = await fetch(`${apiUrl}/api/v1/uploads/images`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": file.type || "image/png",
+      "X-File-Name": encodeURIComponent(file.name),
+      "X-File-Type": file.type || "image/png",
+    },
+    body: file,
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: { url: string };
+    message?: string;
+  };
+  if (!response.ok || !payload.success || !payload.data?.url) {
+    throw new Error(payload.message || "Could not upload image");
+  }
+  return payload.data;
+}
+
+export async function uploadProductFile(file: File): Promise<{
+  fileAssetId: string;
+  fileName: string;
+  fileType: string;
+  fileSize: number;
+}> {
+  const response = await fetch(`${apiUrl}/api/v1/uploads/product-file`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "Content-Type": file.type || "application/octet-stream",
+      "X-File-Name": encodeURIComponent(file.name),
+      "X-File-Type": file.type || "application/octet-stream",
+    },
+    body: file,
+  });
+  const payload = (await response.json()) as {
+    success?: boolean;
+    data?: { fileAssetId: string; fileName: string; fileType: string; fileSize: number };
+    message?: string;
+  };
+  if (!response.ok || !payload.success || !payload.data?.fileAssetId) {
+    throw new Error(payload.message || "Could not upload digital file");
+  }
   return payload.data;
 }
 

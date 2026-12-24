@@ -88,6 +88,16 @@ export const createStripeCheckoutSession = async (
   }
 };
 
+export const retrieveStripeCheckoutSession = async (
+  sessionId: string
+): Promise<Stripe.Checkout.Session> => {
+  try {
+    return await getApiClient().checkout.sessions.retrieve(sessionId);
+  } catch (error) {
+    throw sanitizeError(error);
+  }
+};
+
 export const verifyStripeWebhook = (
   rawBody: Buffer,
   signature: string

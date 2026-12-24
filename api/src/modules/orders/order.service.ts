@@ -13,6 +13,7 @@ import {
 import { getPrivateDownloadUrl } from "../../lib/storage.js";
 import {
   createStripeCheckoutSession,
+  retrieveStripeCheckoutSession,
   verifyStripeWebhook,
 } from "../../lib/stripe.js";
 import { Product } from "../products/product.model.js";
@@ -318,7 +319,7 @@ const getMyPaymentStatus = async (userId: string, orderId: string) => {
 };
 
 const getMyOrderBySessionId = async (userId: string, sessionId: string) => {
-  const order = await Order.findOne({
+  let order = await Order.findOne({
     stripeCheckoutSessionId: sessionId,
     buyerId: userId,
   })
@@ -326,6 +327,38 @@ const getMyOrderBySessionId = async (userId: string, sessionId: string) => {
       "orderNumber items subtotal totalAmount platformFee sellerEarning refundedAmount currency paymentStatus orderStatus stripeCheckoutSessionId paidAt failedAt partialRefundedAt refundedAt failureReason createdAt updatedAt"
     )
     .lean();
+  if (!order) throw notFound("Order not found");
+
+  if (order.paymentStatus === "pending") {
+    try {
+      const checkoutSession = await retrieveStripeCheckoutSession(sessionId);
+      if (checkoutSession.payment_status === "paid") {
+        verifyCheckoutMatchesOrder(checkoutSession, order);
+        await markOrderPaid(
+          order._id!.toString(),
+          paymentIntentIdFrom(checkoutSession.payment_intent),
+          null
+        );
+        order = await Order.findById(order._id)
+          .select(
+            "orderNumber items subtotal totalAmount platformFee sellerEarning refundedAmount currency paymentStatus orderStatus stripeCheckoutSessionId paidAt failedAt partialRefundedAt refundedAt failureReason createdAt updatedAt"
+          )
+          .lean();
+      }
+    } catch (error) {
+      // Keep the order lookup available if Stripe is temporarily unavailable;
+      // the webhook or a later refresh can still complete reconciliation.
+      if (
+        error instanceof AppError &&
+        (error.code === "UPSTREAM_ERROR" || error.code === "STRIPE_NOT_CONFIGURED")
+      ) {
+        // Continue returning the stored order status.
+      } else {
+        throw error;
+      }
+    }
+  }
+
   if (!order) throw notFound("Order not found");
   return toSafeOrder(order);
 };
@@ -382,15 +415,42 @@ const listSellerOrders = async (
 };
 
 const getSellerEarnings = async (sellerId: string) => {
-  const orders = await Order.find({ sellerId })
-    .select(
-      "totalAmount platformFee sellerEarning refundedAmount currency paymentStatus"
-    )
-    .lean();
+  // Group by status/total/refund so memory usage stays bounded by distinct
+  // amount combinations instead of every individual order, while keeping the
+  // exact per-order rounding used for the 10% / 90% split.
+  const rows = await Order.aggregate<{
+    _id: {
+      paymentStatus: string;
+      totalAmount: number;
+      refundedAmount: number;
+    };
+    count: number;
+    platformFee: number;
+    sellerEarning: number;
+  }>([
+    { $match: { sellerId } },
+    {
+      $group: {
+        _id: {
+          paymentStatus: "$paymentStatus",
+          totalAmount: { $ifNull: ["$totalAmount", 0] },
+          refundedAmount: {
+            $min: [
+              { $ifNull: ["$totalAmount", 0] },
+              { $max: [0, { $ifNull: ["$refundedAmount", 0] }] },
+            ],
+          },
+        },
+        count: { $sum: 1 },
+        platformFee: { $sum: { $ifNull: ["$platformFee", 0] } },
+        sellerEarning: { $sum: { $ifNull: ["$sellerEarning", 0] } },
+      },
+    },
+  ]);
 
   const summary = {
     currency: env.STRIPE_CURRENCY,
-    totalOrders: orders.length,
+    totalOrders: 0,
     paid: {
       count: 0,
       grossAmount: 0,
@@ -429,49 +489,52 @@ const getSellerEarnings = async (sellerId: string) => {
     },
   };
 
-  for (const order of orders) {
-    const totalAmount = order.totalAmount ?? 0;
-    const platformFee = order.platformFee ?? 0;
-    const sellerEarning = order.sellerEarning ?? 0;
-    const refundedAmount = Math.min(Math.max(order.refundedAmount ?? 0, 0), totalAmount);
+  for (const row of rows) {
+    const count = row.count;
+    const totalAmount = row._id.totalAmount ?? 0;
+    const platformFee = row.platformFee ?? 0;
+    const sellerEarning = row.sellerEarning ?? 0;
+    const refundedAmount = row._id.refundedAmount ?? 0;
 
-    if (order.paymentStatus === "paid") {
-      summary.paid.count += 1;
-      summary.paid.grossAmount += totalAmount;
+    summary.totalOrders += count;
+
+    if (row._id.paymentStatus === "paid") {
+      summary.paid.count += count;
+      summary.paid.grossAmount += totalAmount * count;
       summary.paid.platformFee += platformFee;
       summary.paid.sellerEarning += sellerEarning;
-      summary.totals.grossPaidAmount += totalAmount;
-      summary.totals.netGrossAmount += totalAmount;
+      summary.totals.grossPaidAmount += totalAmount * count;
+      summary.totals.netGrossAmount += totalAmount * count;
       summary.totals.netPlatformFee += platformFee;
       summary.totals.netSellerEarning += sellerEarning;
-    } else if (order.paymentStatus === "partially_refunded") {
+    } else if (row._id.paymentStatus === "partially_refunded") {
       const remaining = Math.max(0, totalAmount - refundedAmount);
       const split = calculateOrderAmounts(remaining);
-      summary.partiallyRefunded.count += 1;
-      summary.partiallyRefunded.grossAmount += totalAmount;
-      summary.partiallyRefunded.refundedAmount += refundedAmount;
-      summary.partiallyRefunded.netGrossAmount += remaining;
-      summary.partiallyRefunded.netPlatformFee += split.platformFee;
-      summary.partiallyRefunded.netSellerEarning += split.sellerEarning;
-      summary.totals.grossPaidAmount += totalAmount;
-      summary.totals.totalRefundedAmount += refundedAmount;
-      summary.totals.netGrossAmount += remaining;
-      summary.totals.netPlatformFee += split.platformFee;
-      summary.totals.netSellerEarning += split.sellerEarning;
-    } else if (order.paymentStatus === "refunded") {
-      summary.refunded.count += 1;
-      summary.refunded.grossAmount += totalAmount;
-      summary.refunded.refundedAmount += totalAmount;
-      summary.totals.grossPaidAmount += totalAmount;
-      summary.totals.totalRefundedAmount += totalAmount;
-    } else if (order.paymentStatus === "pending") {
-      summary.pending.count += 1;
-      summary.pending.grossAmount += totalAmount;
+      summary.partiallyRefunded.count += count;
+      summary.partiallyRefunded.grossAmount += totalAmount * count;
+      summary.partiallyRefunded.refundedAmount += refundedAmount * count;
+      summary.partiallyRefunded.netGrossAmount += remaining * count;
+      summary.partiallyRefunded.netPlatformFee += split.platformFee * count;
+      summary.partiallyRefunded.netSellerEarning += split.sellerEarning * count;
+      summary.totals.grossPaidAmount += totalAmount * count;
+      summary.totals.totalRefundedAmount += refundedAmount * count;
+      summary.totals.netGrossAmount += remaining * count;
+      summary.totals.netPlatformFee += split.platformFee * count;
+      summary.totals.netSellerEarning += split.sellerEarning * count;
+    } else if (row._id.paymentStatus === "refunded") {
+      summary.refunded.count += count;
+      summary.refunded.grossAmount += totalAmount * count;
+      summary.refunded.refundedAmount += totalAmount * count;
+      summary.totals.grossPaidAmount += totalAmount * count;
+      summary.totals.totalRefundedAmount += totalAmount * count;
+    } else if (row._id.paymentStatus === "pending") {
+      summary.pending.count += count;
+      summary.pending.grossAmount += totalAmount * count;
       summary.pending.platformFee += platformFee;
       summary.pending.sellerEarning += sellerEarning;
-    } else if (order.paymentStatus === "failed") {
-      summary.failed.count += 1;
-      summary.failed.grossAmount += totalAmount;
+    } else if (row._id.paymentStatus === "failed") {
+      summary.failed.count += count;
+      summary.failed.grossAmount += totalAmount * count;
     }
   }
 
@@ -735,13 +798,6 @@ const verifyCheckoutMatchesOrder = (
   if (metadata.orderId && metadata.orderId !== orderId) {
     throw new AppError(
       "Stripe checkout session order metadata does not match order",
-      400,
-      "PAYMENT_MISMATCH"
-    );
-  }
-  if (metadata.buyerId && metadata.buyerId !== order.buyerId) {
-    throw new AppError(
-      "Stripe checkout session buyer metadata does not match order",
       400,
       "PAYMENT_MISMATCH"
     );

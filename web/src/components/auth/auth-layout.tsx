@@ -102,7 +102,7 @@ export function MarketingPanel({ variant }: { variant: "signin" | "signup" }) {
           <p className="mt-5 max-w-md text-sm leading-7 text-zinc-400">
             {isSignIn
               ? "Instant ZIP downloads, lifetime version updates, and commercial licensing in one unified workspace."
-              : "One account unlocks instant asset downloads, team licensing, and an 88% creator revenue share."}
+              : "One account unlocks instant asset downloads, team licensing, and a 90% creator revenue share."}
           </p>
 
           <div className="mt-10 grid gap-4 sm:grid-cols-2">

@@ -245,8 +245,11 @@ export function MarketplaceShowcase({
 
         {featured.length > 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {featured.map((product) => (
-              <ProductCard key={product._id} product={product} />
+            {featured.map((product, index) => (
+              <ProductCard
+                key={`${product._id || product.slug || product.name}-${index}`}
+                product={product}
+              />
             ))}
           </div>
         ) : (
@@ -286,7 +289,7 @@ export function MarketplaceShowcase({
             <div className="divide-y divide-zinc-200 overflow-hidden rounded-2xl border border-zinc-200 bg-white dark:divide-zinc-800 dark:border-zinc-800 dark:bg-zinc-950">
               {trending.map((product, index) => (
                 <article
-                  key={product._id}
+                  key={`${product._id || product.slug || product.name}-${index}`}
                   className="flex items-center gap-4 p-4 transition hover:bg-zinc-50 dark:hover:bg-zinc-900"
                 >
                   <span className="text-sm font-semibold tabular-nums text-zinc-300 dark:text-zinc-600">

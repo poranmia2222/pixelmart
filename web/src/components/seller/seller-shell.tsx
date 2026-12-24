@@ -33,7 +33,6 @@ export function SellerShell({ children, title }: { children: React.ReactNode; ti
   useEffect(() => {
     if (isPending) return;
     let active = true;
-    setCheckingRole(true);
     if (!session?.user) {
       router.replace("/login");
       return;

@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 
 import { authClient, useSession } from "@/lib/auth-client";
+import { uploadPublicImage } from "@/lib/products";
 
 type Role = "buyer" | "seller" | "admin";
 
@@ -36,18 +37,12 @@ type ProfileUser = {
   createdAt?: string | Date | null;
 };
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3000";
-
 async function updateProfile(fields: Record<string, string | null>) {
-  const response = await fetch(`${apiBaseUrl}/api/auth/update-user`, {
-    method: "POST",
-    credentials: "include",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(fields),
-  });
-  const data = await response.json().catch(() => null);
+  const result = await authClient.updateUser(
+    fields as Parameters<typeof authClient.updateUser>[0]
+  );
   return {
-    error: response.ok ? null : { message: data?.message || "Request failed." },
+    error: result.error ? { message: result.error.message || "Request failed." } : null,
   };
 }
 
@@ -58,13 +53,15 @@ const ROLE_NAV: Record<Role, Array<{ label: string; href: string; icon: typeof L
     { label: "Downloads", href: "/account/orders", icon: Download },
     { label: "My Reviews", href: "/account/orders", icon: Star },
     { label: "Order History", href: "/account/orders", icon: ReceiptText },
+    { label: "Become a Seller", href: "/become-a-seller", icon: BriefcaseBusiness },
     { label: "Profile", href: "/account/profile", icon: UserRound },
   ],
   seller: [
-    { label: "Seller Overview", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Products", href: "/seller/orders", icon: PackageCheck },
+    { label: "Seller Overview", href: "/seller", icon: LayoutDashboard },
+    { label: "Products", href: "/seller/products", icon: PackageCheck },
     { label: "Orders", href: "/seller/orders", icon: Boxes },
-    { label: "Earnings", href: "/seller/orders", icon: WalletCards },
+    { label: "Earnings", href: "/seller/earnings", icon: WalletCards },
+    { label: "Reviews", href: "/seller/reviews", icon: Star },
     { label: "Profile", href: "/account/profile", icon: UserRound },
   ],
   admin: [
@@ -91,7 +88,12 @@ export default function SharedProfilePage() {
   const router = useRouter();
   const { data: session, isPending } = useSession();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const [draft, setDraft] = useState({ name: "", email: "", phone: "", location: "", bio: "" });
+  const [draftOverrides, setDraftOverrides] = useState<{
+    name?: string;
+    phone?: string;
+    location?: string;
+    bio?: string;
+  }>({});
   const [passwords, setPasswords] = useState({ current: "", next: "", confirm: "" });
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -103,16 +105,7 @@ export default function SharedProfilePage() {
     if (isPending) return;
     if (!session?.user) {
       router.replace("/login");
-      return;
     }
-    const profileUser = session.user as ProfileUser;
-    setDraft({
-      name: profileUser.name || "",
-      email: profileUser.email || "",
-      phone: profileUser.phone || "",
-      location: profileUser.location || "",
-      bio: profileUser.bio || "",
-    });
   }, [isPending, session, router]);
 
   if (isPending) {
@@ -122,6 +115,14 @@ export default function SharedProfilePage() {
   if (!user) {
     return null;
   }
+
+  const draft = {
+    name: draftOverrides.name ?? user.name ?? "",
+    email: user.email ?? "",
+    phone: draftOverrides.phone ?? user.phone ?? "",
+    location: draftOverrides.location ?? user.location ?? "",
+    bio: draftOverrides.bio ?? user.bio ?? "",
+  };
 
   const memberSince = user.createdAt
     ? new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(
@@ -151,12 +152,13 @@ export default function SharedProfilePage() {
       setNotice("Please choose an image smaller than 2 MB.");
       return;
     }
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const result = await updateProfile({ image: String(reader.result) });
-      setNotice(result.error ? "Could not update photo." : "Profile photo updated.");
-    };
-    reader.readAsDataURL(file);
+    try {
+      const { url } = await uploadPublicImage(file);
+      const result = await updateProfile({ image: url });
+      setNotice(result.error ? result.error.message : "Profile photo updated.");
+    } catch (uploadError) {
+      setNotice(uploadError instanceof Error ? uploadError.message : "Could not update photo.");
+    }
   };
 
   const removeImage = async () => {
@@ -322,7 +324,7 @@ export default function SharedProfilePage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <label className="text-xs font-medium text-zinc-700">
                     Full Name
-                    <input value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
+                    <input value={draft.name} onChange={(event) => setDraftOverrides((current) => ({ ...current, name: event.target.value }))} className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
                   </label>
                   <label className="text-xs font-medium text-zinc-700">
                     Email Address
@@ -330,19 +332,19 @@ export default function SharedProfilePage() {
                   </label>
                   <label className="text-xs font-medium text-zinc-700">
                     Phone Number
-                    <input value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} placeholder="+1 (415) 555-0123" className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
+                    <input value={draft.phone} onChange={(event) => setDraftOverrides((current) => ({ ...current, phone: event.target.value }))} placeholder="+1 (415) 555-0123" className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
                   </label>
                   <label className="text-xs font-medium text-zinc-700">
                     Location
-                    <input value={draft.location} onChange={(event) => setDraft({ ...draft, location: event.target.value })} placeholder="City, country" className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
+                    <input value={draft.location} onChange={(event) => setDraftOverrides((current) => ({ ...current, location: event.target.value }))} placeholder="City, country" className="mt-2 h-10 w-full rounded-lg border border-zinc-200 px-3 text-sm outline-none focus:border-violet-500" />
                   </label>
                   <label className="text-xs font-medium text-zinc-700 sm:col-span-2">
                     Bio
-                    <textarea value={draft.bio} onChange={(event) => setDraft({ ...draft, bio: event.target.value })} rows={4} className="mt-2 w-full resize-y rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-violet-500" />
+                    <textarea value={draft.bio} onChange={(event) => setDraftOverrides((current) => ({ ...current, bio: event.target.value }))} rows={4} className="mt-2 w-full resize-y rounded-lg border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-violet-500" />
                   </label>
                 </div>
                 <div className="mt-5 flex justify-end gap-2">
-                  <button type="button" onClick={() => setDraft({ name: user.name || "", email: user.email || "", phone: user.phone || "", location: user.location || "", bio: user.bio || "" })} className="rounded-lg border border-zinc-200 px-4 py-2 text-xs font-semibold">
+                  <button type="button" onClick={() => setDraftOverrides({})} className="rounded-lg border border-zinc-200 px-4 py-2 text-xs font-semibold">
                     Cancel
                   </button>
                   <button type="submit" disabled={saving} className="rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">

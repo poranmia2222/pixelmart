@@ -36,22 +36,36 @@ export function CheckoutSuccess({
 
     let active = true;
 
-    void getOrderBySession(sessionId)
-      .then((orderDetail) => {
-        if (active) setOrder(orderDetail);
-      })
-      .catch((lookupError) => {
-        if (active) {
+    void (async () => {
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        try {
+          const orderDetail = await getOrderBySession(sessionId);
+          if (!active) return;
+          setOrder(orderDetail);
+
+          if (
+            orderDetail.paymentStatus === "paid" ||
+            orderDetail.paymentStatus === "partially_refunded" ||
+            orderDetail.paymentStatus !== "pending" ||
+            attempt === 9
+          ) {
+            setIsLoading(false);
+            return;
+          }
+        } catch (lookupError) {
+          if (!active) return;
           setError(
             lookupError instanceof Error
               ? lookupError.message
               : "Could not verify the checkout session"
           );
+          setIsLoading(false);
+          return;
         }
-      })
-      .finally(() => {
-        if (active) setIsLoading(false);
-      });
+
+        await new Promise((resolve) => window.setTimeout(resolve, 2000));
+      }
+    })();
 
     return () => {
       active = false;

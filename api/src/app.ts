@@ -7,22 +7,33 @@ import { getAuth } from "./config/auth.js";
 import router from "./routes/index.js";
 import globalErrorHandler from "./middlewares/globalErrorHandler.js";
 import notFound from "./middlewares/notFound.js";
+import {
+  authRateLimit,
+  recommendationRateLimit,
+  securityHeaders,
+  uploadRateLimit,
+} from "./middlewares/security.js";
 
 const app = express();
 
+app.use(securityHeaders);
 app.use(
   cors({
     origin: env.TRUSTED_ORIGINS,
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
+    allowedHeaders: ["Content-Type", "Authorization", "X-File-Name", "X-File-Type"],
   })
 );
 
 // Mount Better Auth handler before body parsing middleware.
-app.all("/api/auth/*splat", (req, res) => {
+app.all("/api/auth/*splat", authRateLimit, (req, res) => {
   return toNodeHandler(getAuth())(req, res);
 });
+app.use("/api/v1/uploads", uploadRateLimit);
+app.use("/api/uploads", uploadRateLimit);
+app.use("/api/v1/recommendations", recommendationRateLimit);
+app.use("/api/recommendations", recommendationRateLimit);
 
 // Stripe signature verification requires the exact raw request body.
 // These routes must be registered before the JSON body parser.

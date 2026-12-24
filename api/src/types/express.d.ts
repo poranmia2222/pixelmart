@@ -19,6 +19,10 @@ declare global {
         category?: string;
         minPrice?: number;
         maxPrice?: number;
+        minRating?: number;
+        format?: string;
+        role?: "buyer" | "seller" | "admin";
+        isBlocked?: boolean;
         tags?: string;
         token?: string;
         expires?: number;

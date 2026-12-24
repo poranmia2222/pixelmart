@@ -551,6 +551,52 @@ beforeAll(async () => {
       orders.filter((o) => matchesFilter(o, filter)).map((o) => projectDoc(o, select))
     )) as any);
 
+  const resolveAggExpr = (doc: Doc, expr: any): any => {
+    if (typeof expr === "string" && expr.startsWith("$")) {
+      return getByPath(doc, expr.slice(1));
+    }
+    if (expr && typeof expr === "object") {
+      if (Array.isArray(expr.$ifNull)) {
+        const value = resolveAggExpr(doc, expr.$ifNull[0]);
+        return value === null || value === undefined ? resolveAggExpr(doc, expr.$ifNull[1]) : value;
+      }
+      if (Array.isArray(expr.$min)) {
+        return Math.min(...expr.$min.map((item: any) => Number(resolveAggExpr(doc, item) ?? 0)));
+      }
+      if (Array.isArray(expr.$max)) {
+        return Math.max(...expr.$max.map((item: any) => Number(resolveAggExpr(doc, item) ?? 0)));
+      }
+    }
+    return expr;
+  };
+
+  vi.spyOn(Order, "aggregate").mockImplementation((async (pipeline: Doc[]) => {
+    const match = pipeline.find((stage) => stage.$match)?.$match ?? {};
+    const group = pipeline.find((stage) => stage.$group)?.$group;
+    const filtered = orders.filter((o) => matchesFilter(o, match));
+    if (!group) return filtered;
+
+    const grouped = new Map<string, Doc>();
+    for (const doc of filtered) {
+      const id: Doc = {};
+      for (const [key, expr] of Object.entries(group._id)) {
+        id[key] = resolveAggExpr(doc, expr);
+      }
+      const key = JSON.stringify(id);
+      const entry = grouped.get(key) ?? {
+        _id: id,
+        count: 0,
+        platformFee: 0,
+        sellerEarning: 0,
+      };
+      entry.count += 1;
+      entry.platformFee += Number(doc.platformFee ?? 0);
+      entry.sellerEarning += Number(doc.sellerEarning ?? 0);
+      grouped.set(key, entry);
+    }
+    return Array.from(grouped.values());
+  }) as any);
+
   vi.spyOn(Order, "countDocuments").mockImplementation((async (filter: Doc) =>
     orders.filter((o) => matchesFilter(o, filter)).length) as any);
 

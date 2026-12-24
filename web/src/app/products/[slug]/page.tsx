@@ -4,14 +4,14 @@ import Link from "next/link";
 import { ArrowLeft, Star } from "lucide-react";
 
 import { ProductReviews } from "@/components/reviews/product-reviews";
+import { RelatedProducts } from "@/components/recommendations/related-products";
 import { Button } from "@/components/ui/button";
 import { CheckoutButton } from "@/components/orders/checkout-button";
 import {
   categoryLabel,
   formatPrice,
-  getProducts,
+  getProductBySlug,
   productMeta,
-  type Product,
 } from "@/lib/products";
 
 export default function ProductPage({
@@ -33,14 +33,12 @@ async function ProductDetail({
 }) {
   const { slug } = await params;
 
-  let products: Product[] = [];
+  let product = null;
   try {
-    products = await getProducts();
+    product = await getProductBySlug(slug);
   } catch {
-    products = [];
+    product = null;
   }
-
-  const product = products.find((item) => item.slug === slug);
 
   if (!product) {
     return (
@@ -143,6 +141,18 @@ async function ProductDetail({
             </Button>
           </div>
 
+          <div className="mt-6 flex items-center gap-3 rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
+            <span className="grid size-9 place-items-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
+              {(product.seller?.name || "P").trim()[0]?.toUpperCase()}
+            </span>
+            <div>
+              <p className="text-[11px] uppercase tracking-wide text-zinc-400">Sold by</p>
+              <p className="text-sm font-medium text-zinc-950 dark:text-zinc-50">
+                {product.seller?.name || "PixelMart Creator"}
+              </p>
+            </div>
+          </div>
+
           <p className="mt-4 text-xs text-zinc-400">
             Instant download · Personal & commercial licenses available
           </p>
@@ -150,6 +160,7 @@ async function ProductDetail({
       </div>
 
       <ProductReviews productId={product._id} />
+      <RelatedProducts productId={product._id} />
     </main>
   );
 }

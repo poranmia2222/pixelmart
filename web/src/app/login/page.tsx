@@ -169,7 +169,7 @@ export default function LoginPage() {
                   onChange={(e) => setRemember(e.target.checked)}
                   className="size-4 accent-indigo-600"
                 />
-                Remember me for 30 days
+                Stay signed in for 7 days
               </label>
 
               <Button type="submit" className="h-12 w-full" disabled={isLoading}>

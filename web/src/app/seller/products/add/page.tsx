@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -13,13 +13,24 @@ import {
 } from "lucide-react";
 
 import { SellerShell } from "@/components/seller/seller-shell";
-import { getCategories, saveSellerProduct, type CategoryOption } from "@/lib/products";
+import {
+  getCategories,
+  saveSellerProduct,
+  uploadProductFile,
+  uploadPublicImage,
+  type CategoryOption,
+} from "@/lib/products";
 
 export default function AddSellerProductPage() {
   const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadingFile, setUploadingFile] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [uploadNotice, setUploadNotice] = useState("");
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
     name: "", shortDescription: "", description: "", categoryId: "", price: "", discountPrice: "",
     thumbnail: "", fileStorageKey: "", fileType: "", fileSize: "", tags: "",
@@ -31,6 +42,48 @@ export default function AddSellerProductPage() {
       if (items[0]) setForm((current) => ({ ...current, categoryId: items[0]._id }));
     }).catch(() => setError("Could not load categories"));
   }, []);
+
+  const handleImageUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploadingImage(true);
+    setError("");
+    setUploadNotice("");
+    try {
+      const { url } = await uploadPublicImage(file);
+      setForm((current) => ({ ...current, thumbnail: url }));
+      setUploadNotice("Preview image uploaded.");
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload preview image");
+    } finally {
+      setUploadingImage(false);
+    }
+  };
+
+  const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setUploadingFile(true);
+    setError("");
+    setUploadNotice("");
+    try {
+      const uploaded = await uploadProductFile(file);
+      const extension = uploaded.fileName.split(".").pop()?.toUpperCase();
+      setForm((current) => ({
+        ...current,
+        fileStorageKey: uploaded.fileAssetId,
+        fileType: current.fileType || extension || uploaded.fileType,
+        fileSize: String(uploaded.fileSize),
+      }));
+      setUploadNotice(`Uploaded ${uploaded.fileName} (${(uploaded.fileSize / (1024 * 1024)).toFixed(2)} MB).`);
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Could not upload digital product file");
+    } finally {
+      setUploadingFile(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -79,6 +132,11 @@ export default function AddSellerProductPage() {
             <CheckCircle2 className="size-4" /> {notice}
           </div>
         ) : null}
+        {uploadNotice ? (
+          <div role="status" className="mb-5 flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800">
+            <CheckCircle2 className="size-4" /> {uploadNotice}
+          </div>
+        ) : null}
         <form onSubmit={submit} className="space-y-5">
           <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.04)] sm:p-6">
             <div>
@@ -120,30 +178,40 @@ export default function AddSellerProductPage() {
           <section className="rounded-2xl border border-zinc-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,.04)] sm:p-6">
             <div>
               <h3 className="font-semibold text-zinc-950">Preview & Digital Asset</h3>
-              <p className="mt-1 text-xs text-zinc-500">Connect assets already hosted in your approved public/private storage.</p>
+              <p className="mt-1 text-xs text-zinc-500">Upload your preview image and digital file, or provide existing public/private storage references.</p>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-dashed border-violet-200 bg-violet-50/40 p-5 text-center">
                 <ImagePlus className="mx-auto size-6 text-violet-600" />
                 <p className="mt-3 text-sm font-medium text-zinc-900">Preview Image</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-500">PNG or JPG · 1600×1200 recommended</p>
+                <p className="mt-1 text-xs leading-5 text-zinc-500">PNG, JPG, WebP or GIF · up to 5 MB</p>
+                <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(event) => void handleImageUpload(event)} />
+                <button type="button" disabled={uploadingImage} onClick={() => imageInputRef.current?.click()} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-60">
+                  {uploadingImage ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+                  {uploadingImage ? "Uploading..." : "Upload Preview"}
+                </button>
               </div>
               <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 p-5 text-center">
                 <FileArchive className="mx-auto size-6 text-emerald-600" />
                 <p className="mt-3 text-sm font-medium text-zinc-900">Digital Product File</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-500">ZIP, PDF, FIG or other asset · up to 2 GB</p>
+                <p className="mt-1 text-xs leading-5 text-zinc-500">ZIP, PDF, FIG or other asset · up to 25 MB</p>
+                <input ref={fileInputRef} type="file" className="hidden" onChange={(event) => void handleFileUpload(event)} />
+                <button type="button" disabled={uploadingFile} onClick={() => fileInputRef.current?.click()} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-50 disabled:opacity-60">
+                  {uploadingFile ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
+                  {uploadingFile ? "Uploading..." : "Upload File"}
+                </button>
               </div>
             </div>
             <div className="mt-4 flex gap-2 rounded-lg bg-sky-50 px-3 py-2.5 text-xs leading-5 text-sky-800">
               <Info className="mt-0.5 size-4 shrink-0" />
-              <p>File uploading is not connected yet. Add a public thumbnail URL and the exact private-storage key for a file already uploaded to the configured storage.</p>
+              <p>Uploads go to configured public image hosting and private digital-file storage. The returned upload reference is resolved server-side when you publish; you can also paste an existing HTTPS thumbnail URL and private-storage key below.</p>
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <Field label="Thumbnail URL" hint="Public HTTPS image URL" className="sm:col-span-2">
                 <input required type="url" value={form.thumbnail} onChange={(event) => set("thumbnail", event.target.value)} placeholder="https://..." className="input" />
               </Field>
-              <Field label="Digital File Storage Key" hint="Exact object key in private storage" className="sm:col-span-2">
-                <input required value={form.fileStorageKey} onChange={(event) => set("fileStorageKey", event.target.value)} placeholder="products/my-product.zip" className="input" />
+              <Field label="Digital File Storage Key / Upload Reference" hint="Filled automatically on upload" className="sm:col-span-2">
+                <input required value={form.fileStorageKey} onChange={(event) => set("fileStorageKey", event.target.value)} placeholder="upload:... or products/my-product.zip" className="input" />
               </Field>
               <Field label="File Type">
                 <input required value={form.fileType} onChange={(event) => set("fileType", event.target.value)} placeholder="ZIP, PDF, FIG" className="input" />
@@ -156,7 +224,7 @@ export default function AddSellerProductPage() {
           <div className="sticky bottom-0 -mx-4 border-t border-zinc-200 bg-[#f7f8fa]/95 px-4 py-4 backdrop-blur sm:-mx-8 sm:px-8">
             <div className="mx-auto flex max-w-[980px] justify-end gap-3">
               <Link href="/seller/products" className="grid h-10 place-items-center rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-700 hover:bg-zinc-50">Cancel</Link>
-              <button disabled={saving} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
+              <button disabled={saving || uploadingImage || uploadingFile} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-violet-600 px-5 text-sm font-semibold text-white shadow-sm hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60">
                 {saving ? <Loader2 className="size-4 animate-spin" /> : <UploadCloud className="size-4" />}
                 {saving ? "Submitting..." : "Publish Product"}
               </button>

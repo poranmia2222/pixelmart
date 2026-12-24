@@ -28,6 +28,8 @@ type ExploreSearchParams = {
   category?: string;
   minPrice?: string;
   maxPrice?: string;
+  minRating?: string;
+  format?: string;
   tags?: string;
   sort?: string;
 };
@@ -82,6 +84,11 @@ async function ExploreContent({
       : DEFAULT_MAX_PRICE_DOLLARS;
   const sort = parseSort(params.sort);
   const tags = params.tags?.trim() ?? "";
+  const minRating =
+    params.minRating && Number(params.minRating) > 0 && Number(params.minRating) <= 5
+      ? Number(params.minRating)
+      : 0;
+  const format = params.format?.trim() ?? "";
 
   const [productsResult, categoriesResult] = await Promise.allSettled([
     getProductsPage({
@@ -92,6 +99,8 @@ async function ExploreContent({
       minPrice: minPriceDollars !== undefined ? minPriceDollars * 100 : undefined,
       maxPrice:
         rawMaxPriceDollars !== undefined ? rawMaxPriceDollars * 100 : undefined,
+      minRating: minRating > 0 ? minRating : undefined,
+      format: format || undefined,
       tags: tags || undefined,
       sort,
     }),
@@ -129,6 +138,8 @@ async function ExploreContent({
       initialMaxPriceActive={rawMaxPriceDollars !== undefined}
       initialSort={sort}
       initialTags={tags}
+      initialMinRating={minRating}
+      initialFormats={format}
       initialLoadError={loadError}
     />
   );

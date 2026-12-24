@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import Image from "next/image";
 import { Loader2 } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -24,7 +25,7 @@ export default function AdminProductModerationPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = async (nextStatus = status) => {
+  const load = useCallback(async (nextStatus: string) => {
     setIsLoading(true);
     setError("");
     try {
@@ -43,11 +44,11 @@ export default function AdminProductModerationPage() {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
-    void load(status);
-  }, [status]);
+    void Promise.resolve().then(() => load(status));
+  }, [status, load]);
 
   const review = async (id: string, action: "approve" | "reject") => {
     const body = action === "reject" ? JSON.stringify({ rejectionReason: "Rejected by admin" }) : undefined;
@@ -85,7 +86,7 @@ export default function AdminProductModerationPage() {
             <Card key={product._id}>
               <CardContent className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center">
                 <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-zinc-100">
-                  {product.thumbnail ? <img src={product.thumbnail} alt="" className="h-full w-full object-cover" /> : null}
+                  {product.thumbnail ? <Image src={product.thumbnail} alt="" width={64} height={64} unoptimized className="h-full w-full object-cover" /> : null}
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{product.name}</p>

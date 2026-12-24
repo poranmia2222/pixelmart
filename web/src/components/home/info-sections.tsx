@@ -56,7 +56,7 @@ const TESTIMONIALS = [
   },
   {
     quote:
-      "As a creator, keeping 88% of every sale with instant payouts and zero marketplace clutter made PixelMart our main storefront.",
+      "As a creator, keeping 90% of every sale with instant payouts and zero marketplace clutter made PixelMart our main storefront.",
     name: "Sofia Alvarez",
     role: "Founder, Studio Kanso",
   },
@@ -183,7 +183,7 @@ export function InfoSections() {
                 Turn your design systems and code kits into recurring revenue.
               </h2>
               <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-300">
-                Keep 88% of every sale, track real-time analytics, and reach
+                Keep 90% of every sale, track real-time analytics, and reach
                 120,000+ monthly designers and developers.
               </p>
             </div>

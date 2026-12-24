@@ -23,6 +23,10 @@ interface EnvConfig {
   STORAGE_SECRET_ACCESS_KEY: string;
   STORAGE_FORCE_PATH_STYLE: boolean;
   DOWNLOAD_TOKEN_SECRET: string;
+  IMGBB_API_KEY: string;
+  AI_API_KEY: string;
+  AI_API_BASE_URL: string;
+  AI_MODEL: string;
 }
 
 const requiredEnv = (name: string): string => {
@@ -66,14 +70,14 @@ if (stripeApiBaseUrl && nodeEnv === "production") {
 }
 
 const env: EnvConfig = {
-  PORT: Number(process.env.PORT) || 5000,
+  PORT: Number(process.env.PORT) || 8080,
   NODE_ENV: nodeEnv,
   DATABASE_URL: requiredEnv("DATABASE_URL"),
   BETTER_AUTH_SECRET: requiredEnvForProduction(
     "BETTER_AUTH_SECRET",
     "pixelmart-dev-secret-change-me-please-32-chars"
   ),
-  BETTER_AUTH_URL: requiredEnvForProduction("BETTER_AUTH_URL", "http://localhost:5000"),
+  BETTER_AUTH_URL: requiredEnvForProduction("BETTER_AUTH_URL", "http://localhost:8080"),
   WEB_URL: process.env.WEB_URL || "http://localhost:3000",
   TRUSTED_ORIGINS: parseTrustedOrigins(),
   STRIPE_SECRET_KEY: optionalProductionEnv("STRIPE_SECRET_KEY"),
@@ -91,6 +95,10 @@ const env: EnvConfig = {
   STORAGE_SECRET_ACCESS_KEY: process.env.STORAGE_SECRET_ACCESS_KEY || "",
   STORAGE_FORCE_PATH_STYLE: process.env.STORAGE_FORCE_PATH_STYLE === "true",
   DOWNLOAD_TOKEN_SECRET: process.env.DOWNLOAD_TOKEN_SECRET || "",
+  IMGBB_API_KEY: process.env.IMGBB_API_KEY || "",
+  AI_API_KEY: process.env.AI_API_KEY || "",
+  AI_API_BASE_URL: process.env.AI_API_BASE_URL || "https://api.openai.com/v1",
+  AI_MODEL: process.env.AI_MODEL || "gpt-4o-mini",
 };
 
 export default env;

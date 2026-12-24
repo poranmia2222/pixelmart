@@ -1,5 +1,8 @@
+import mongoose from "mongoose";
+
 import { badRequest, conflict, forbidden, notFound } from "../../lib/errors/AppError.js";
 import { generateSlug } from "../../lib/slug.js";
+import { resolveUploadReference } from "../uploads/upload.service.js";
 import { Category } from "../categories/category.model.js";
 import type { ProductStatus } from "./product.interface.js";
 import { Product } from "./product.model.js";
@@ -69,24 +72,71 @@ const assertDiscountIsValid = (price: number, discountPrice?: number) => {
   }
 };
 
+const FORMAT_TERMS: Record<string, string[]> = {
+  figma: ["figma"],
+  "react / next": ["react", "next.js", "javascript"],
+  "html / css": ["html", "css", "tailwind"],
+  "svg / png": ["svg", "png", "vector", "illustration"],
+  "pdf / epub": ["pdf", "epub", "deck", "presentation", "pitch"],
+};
+
+const buildFormatCondition = (format: string): Record<string, unknown> | null => {
+  const requested = format
+    .split(",")
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  if (!requested.length) return null;
+
+  const conditions = requested
+    .map((name) => FORMAT_TERMS[name])
+    .filter((terms): terms is string[] => Boolean(terms))
+    .flat()
+    .map((term) => {
+      const pattern = escapeRegex(term);
+      return {
+        $or: [
+          { tags: { $regex: pattern, $options: "i" } },
+          { fileType: { $regex: pattern, $options: "i" } },
+        ],
+      };
+    });
+
+  if (!conditions.length) return null;
+  return { $or: conditions };
+};
+
 const buildListFilter = async (
   options: ListProductsInput,
   forcedStatus?: ProductStatus
 ): Promise<Record<string, unknown> | null> => {
   const filter: Record<string, unknown> = {};
+  const andConditions: Record<string, unknown>[] = [];
   const status = forcedStatus ?? options.status;
   if (status) filter.status = status;
 
   const search = options.q ?? options.name;
   if (search) {
     const pattern = escapeRegex(search);
-    filter.$or = [
-      { name: { $regex: pattern, $options: "i" } },
-      { shortDescription: { $regex: pattern, $options: "i" } },
-      { description: { $regex: pattern, $options: "i" } },
-      { tags: { $regex: pattern, $options: "i" } },
-    ];
+    andConditions.push({
+      $or: [
+        { name: { $regex: pattern, $options: "i" } },
+        { shortDescription: { $regex: pattern, $options: "i" } },
+        { description: { $regex: pattern, $options: "i" } },
+        { tags: { $regex: pattern, $options: "i" } },
+      ],
+    });
   }
+
+  if (options.minRating !== undefined) {
+    filter.averageRating = { $gte: options.minRating };
+  }
+
+  if (options.format) {
+    const formatCondition = buildFormatCondition(options.format);
+    if (formatCondition) andConditions.push(formatCondition);
+  }
+
+  if (andConditions.length) filter.$and = andConditions;
 
   if (options.category) {
     if (/^[0-9a-fA-F]{24}$/.test(options.category)) {
@@ -204,6 +254,7 @@ const createProduct = async (
   await assertActiveCategory(input.categoryId);
   const slug = generateSlug(input.name);
   await assertUniqueSlug(slug);
+  const resolvedFile = resolveUploadReference(input.fileStorageKey, userId);
 
   try {
     const product = await Product.create({
@@ -215,9 +266,9 @@ const createProduct = async (
       description: input.description.trim(),
       thumbnail: input.thumbnail,
       previewImages: input.previewImages,
-      fileStorageKey: input.fileStorageKey,
-      fileType: input.fileType,
-      fileSize: input.fileSize,
+      fileStorageKey: resolvedFile.fileStorageKey,
+      fileType: resolvedFile.fileType ?? input.fileType,
+      fileSize: resolvedFile.fileSize ?? input.fileSize,
       price: input.price,
       discountPrice: input.discountPrice,
       tags: input.tags,
@@ -252,6 +303,31 @@ const listAdminProducts = async (options: ListProductsInput) => {
   return paginate(filter, options);
 };
 
+const loadSellerDisplay = async (sellerId: string) => {
+  const db = mongoose.connection.db;
+  if (!db || !sellerId) return null;
+  try {
+    const objectId = mongoose.Types.ObjectId.isValid(sellerId)
+      ? new mongoose.Types.ObjectId(sellerId)
+      : sellerId;
+    const user = await db
+      .collection<{
+        _id: mongoose.Types.ObjectId | string;
+        id?: string;
+        name?: string;
+        image?: string | null;
+      }>("user")
+      .findOne(
+        { $or: [{ _id: objectId }, { _id: sellerId }, { id: sellerId }] },
+        { projection: { name: 1, image: 1 } }
+      );
+    if (!user) return null;
+    return { name: user.name || "PixelMart Creator", image: user.image ?? null };
+  } catch {
+    return null;
+  }
+};
+
 const getProductBySlug = async (slug: string) => {
   const product = await Product.findOne({ slug, status: "approved" })
     .select("-fileStorageKey")
@@ -260,7 +336,10 @@ const getProductBySlug = async (slug: string) => {
   if (!product) {
     throw notFound("Product not found");
   }
-  return product;
+  return {
+    ...product,
+    seller: await loadSellerDisplay(String(product.sellerId ?? "")),
+  };
 };
 
 const getProductById = async (id: string, viewer?: Viewer) => {
@@ -317,6 +396,12 @@ const updateProduct = async (
   }
 
   Object.assign(product, input);
+  if (input.fileStorageKey !== undefined) {
+    const resolvedFile = resolveUploadReference(input.fileStorageKey, userId);
+    product.fileStorageKey = resolvedFile.fileStorageKey;
+    product.fileType = resolvedFile.fileType ?? input.fileType ?? product.fileType;
+    product.fileSize = resolvedFile.fileSize ?? input.fileSize ?? product.fileSize;
+  }
   if (input.name !== undefined) product.name = input.name.trim();
   if (input.shortDescription !== undefined) {
     product.shortDescription = input.shortDescription.trim();

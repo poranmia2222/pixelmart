@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Upload } from "lucide-react";
 
-import { signUp } from "@/lib/auth-client";
+import { authClient, signUp } from "@/lib/auth-client";
+import { uploadPublicImage } from "@/lib/products";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -96,6 +97,15 @@ export default function RegisterPage() {
       if (result.error) {
         setError(result.error.message || "Registration failed. Please try again.");
         return;
+      }
+
+      if (photo) {
+        try {
+          const uploaded = await uploadPublicImage(photo);
+          await authClient.updateUser({ image: uploaded.url });
+        } catch {
+          setNotice("Account created, but your profile photo could not be uploaded. You can add it later in Profile Settings.");
+        }
       }
 
       router.push("/dashboard");
@@ -272,25 +282,21 @@ export default function RegisterPage() {
                 />
                 <p className="text-xs leading-5 text-zinc-500 dark:text-zinc-400">
                   I agree to the{" "}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNotice("Terms & Conditions page is coming soon.")
-                    }
+                  <Link
+                    href="/terms"
+                    target="_blank"
                     className="font-medium text-indigo-600 underline dark:text-indigo-400"
                   >
                     Terms &amp; Conditions
-                  </button>{" "}
+                  </Link>{" "}
                   and{" "}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setNotice("Privacy Policy page is coming soon.")
-                    }
+                  <Link
+                    href="/privacy"
+                    target="_blank"
                     className="font-medium text-indigo-600 underline dark:text-indigo-400"
                   >
                     Privacy Policy
-                  </button>
+                  </Link>
                   .
                 </p>
               </div>

@@ -18,6 +18,14 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "example.com",
       },
+      {
+        protocol: "https",
+        hostname: "www.satugeqehiru.org.au",
+      },
+      {
+        protocol: "https",
+        hostname: "satugeqehiru.org.au",
+      },
     ],
   },
   turbopack: {

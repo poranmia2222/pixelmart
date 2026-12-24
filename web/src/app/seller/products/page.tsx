@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Search } from "lucide-react";
 
 import { SellerShell } from "@/components/seller/seller-shell";
@@ -14,15 +14,20 @@ export default function SellerProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true);
     void getSellerProducts(1, 50)
-      .then((result) => setProducts(result.items))
+      .then((result) => {
+        setProducts(result.items);
+        setError("");
+      })
       .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load products"))
       .finally(() => setLoading(false));
-  };
+  }, []);
 
-  useEffect(load, []);
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
 
   const filtered = useMemo(() => products.filter((product) =>
     (status === "all" || product.status === status) &&

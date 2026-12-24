@@ -29,28 +29,11 @@ import {
 const MAX_PRICE = 150;
 
 const FILE_FORMATS = [
-  {
-    label: "Figma",
-    matches: (product: Product) => hasTag(product, ["figma"]),
-  },
-  {
-    label: "React / Next",
-    matches: (product: Product) => hasTag(product, ["react", "next.js", "javascript"]),
-  },
-  {
-    label: "HTML / CSS",
-    matches: (product: Product) => hasTag(product, ["html", "css", "tailwind"]),
-  },
-  {
-    label: "SVG / PNG",
-    matches: (product: Product) =>
-      hasTag(product, ["svg", "png", "vector", "illustration"]),
-  },
-  {
-    label: "PDF / EPUB",
-    matches: (product: Product) =>
-      hasTag(product, ["pdf", "epub", "deck", "presentation", "pitch"]),
-  },
+  "Figma",
+  "React / Next",
+  "HTML / CSS",
+  "SVG / PNG",
+  "PDF / EPUB",
 ];
 
 const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
@@ -61,14 +44,6 @@ const SORT_OPTIONS: { value: ProductSortOption; label: string }[] = [
   { value: "price_desc", label: "Price: High to Low" },
   { value: "rating", label: "Highest Rated" },
 ];
-
-function hasTag(product: Product, terms: string[]): boolean {
-  const tags = (product.tags ?? []).map((tag) => tag.toLowerCase());
-  const extras = [product.fileType ?? ""].map((value) => value.toLowerCase());
-  return [...tags, ...extras].some((value) =>
-    terms.some((term) => value.includes(term))
-  );
-}
 
 function effectivePrice(product: Product): number {
   return product.discountPrice ?? product.price;
@@ -108,6 +83,8 @@ function buildExploreUrl(params: {
   category: string;
   minPrice?: number;
   maxPrice?: number;
+  minRating?: number;
+  formats?: string[];
   sort: ProductSortOption;
   tags: string;
 }): string {
@@ -123,6 +100,10 @@ function buildExploreUrl(params: {
   if (params.maxPrice !== undefined) {
     query.set("maxPrice", String(params.maxPrice));
   }
+  if (params.minRating !== undefined && params.minRating > 0) {
+    query.set("minRating", String(params.minRating));
+  }
+  if (params.formats?.length) query.set("format", params.formats.join(","));
   if (params.tags.trim()) query.set("tags", params.tags.trim());
   if (params.sort !== "popular") query.set("sort", params.sort);
 
@@ -141,6 +122,8 @@ interface ExploreCatalogProps {
   initialMaxPriceActive?: boolean;
   initialSort?: ProductSortOption;
   initialTags?: string;
+  initialMinRating?: number;
+  initialFormats?: string;
   initialLoadError?: boolean;
 }
 
@@ -155,6 +138,8 @@ export function ExploreCatalog({
   initialMaxPriceActive = false,
   initialSort = "popular",
   initialTags = "",
+  initialMinRating = 0,
+  initialFormats = "",
   initialLoadError = false,
 }: ExploreCatalogProps) {
   const [items, setItems] = useState<Product[]>(initialItems);
@@ -169,8 +154,12 @@ export function ExploreCatalog({
   const [maxPriceFilter, setMaxPriceFilter] = useState<number | undefined>(
     initialMaxPriceActive ? initialMaxPrice : undefined
   );
-  const [minRating, setMinRating] = useState(0);
-  const [formats, setFormats] = useState<string[]>([]);
+  const [minRating, setMinRating] = useState(initialMinRating);
+  const [formats, setFormats] = useState<string[]>(
+    initialFormats
+      ? initialFormats.split(",").map((value) => value.trim()).filter(Boolean)
+      : []
+  );
   const [sort, setSort] = useState<ProductSortOption>(initialSort);
   const [page, setPage] = useState(initialMeta.page || 1);
 
@@ -184,6 +173,8 @@ export function ExploreCatalog({
       q: string;
       category: string;
       maxPrice?: number;
+      minRating: number;
+      formats: string[];
       sort: ProductSortOption;
     }) => {
       abortRef.current?.abort();
@@ -199,6 +190,8 @@ export function ExploreCatalog({
         category: query.category,
         minPrice: initialMinPrice,
         maxPrice: query.maxPrice,
+        minRating: query.minRating,
+        formats: query.formats,
         sort: query.sort,
         tags: initialTags,
       });
@@ -215,6 +208,8 @@ export function ExploreCatalog({
               initialMinPrice !== undefined ? initialMinPrice * 100 : undefined,
             maxPrice:
               query.maxPrice !== undefined ? query.maxPrice * 100 : undefined,
+            minRating: query.minRating > 0 ? query.minRating : undefined,
+            format: query.formats.length ? query.formats.join(",") : undefined,
             tags: initialTags || undefined,
             sort: query.sort,
           },
@@ -273,9 +268,11 @@ export function ExploreCatalog({
       q: search,
       category,
       maxPrice: maxPriceFilter,
+      minRating,
+      formats,
       sort,
     });
-  }, [page, search, category, maxPriceFilter, sort, fetchProducts]);
+  }, [page, search, category, maxPriceFilter, minRating, formats, sort, fetchProducts]);
 
   // Abort any pending request on unmount.
   useEffect(() => {
@@ -283,27 +280,6 @@ export function ExploreCatalog({
       abortRef.current?.abort();
     };
   }, []);
-
-  // Optional current-page refinements for rating/file format controls that are
-  // not yet exposed as backend query parameters.
-  const visibleProducts = useMemo(() => {
-    if (minRating === 0 && formats.length === 0) return items;
-
-    return items.filter((product) => {
-      if (minRating > 0 && Number(product.averageRating ?? 0) < minRating) {
-        return false;
-      }
-      if (
-        formats.length > 0 &&
-        !formats.some((label) =>
-          FILE_FORMATS.find((format) => format.label === label)?.matches(product)
-        )
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [items, minRating, formats]);
 
   const totalProducts = meta.total;
   const totalPages = Math.max(1, meta.totalPages || Math.ceil(totalProducts / EXPLORE_PAGE_SIZE));
@@ -322,12 +298,12 @@ export function ExploreCatalog({
     [currentPage, totalPages]
   );
 
-  const hasLocalFilters = minRating > 0 || formats.length > 0;
   const hasActiveFilters =
     searchInput.trim().length > 0 ||
     category !== "all" ||
     maxPriceFilter !== undefined ||
-    hasLocalFilters;
+    minRating > 0 ||
+    formats.length > 0;
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -338,6 +314,8 @@ export function ExploreCatalog({
         q: trimmed,
         category,
         maxPrice: maxPriceFilter,
+        minRating,
+        formats,
         sort,
       });
       return;
@@ -359,6 +337,7 @@ export function ExploreCatalog({
         ? current.filter((value) => value !== label)
         : [...current, label]
     );
+    setPage(1);
   };
 
   const clearFilters = () => {
@@ -456,8 +435,7 @@ export function ExploreCatalog({
               <span className="font-semibold text-zinc-900 dark:text-zinc-100">
                 {totalProducts}
               </span>{" "}
-              approved {totalProducts === 1 ? "asset" : "assets"}
-              {hasLocalFilters ? ` (${visibleProducts.length} matching page filter)` : ""}.
+              approved {totalProducts === 1 ? "asset" : "assets"}.
             </span>
           )}
         </p>
@@ -487,6 +465,8 @@ export function ExploreCatalog({
                 q: search,
                 category,
                 maxPrice: maxPriceFilter,
+                minRating,
+                formats,
                 sort,
               })
             }
@@ -584,7 +564,10 @@ export function ExploreCatalog({
                     type="radio"
                     name="rating"
                     checked={minRating === option.value}
-                    onChange={() => setMinRating(option.value)}
+                    onChange={() => {
+                      setMinRating(option.value);
+                      setPage(1);
+                    }}
                     className="size-4 accent-indigo-600"
                   />
                   {option.label}
@@ -600,16 +583,16 @@ export function ExploreCatalog({
             <div className="mt-3 space-y-2.5">
               {FILE_FORMATS.map((format) => (
                 <label
-                  key={format.label}
+                  key={format}
                   className="flex cursor-pointer items-center gap-2.5 text-sm text-zinc-600 dark:text-zinc-300"
                 >
                   <input
                     type="checkbox"
-                    checked={formats.includes(format.label)}
-                    onChange={() => toggleFormat(format.label)}
+                    checked={formats.includes(format)}
+                    onChange={() => toggleFormat(format)}
                     className="size-4 accent-indigo-600"
                   />
-                  {format.label}
+                  {format}
                 </label>
               ))}
             </div>
@@ -626,9 +609,9 @@ export function ExploreCatalog({
                 />
               ))}
             </div>
-          ) : visibleProducts.length > 0 ? (
+          ) : items.length > 0 ? (
             <div className="grid min-w-0 grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-3">
-              {visibleProducts.map((product) => (
+              {items.map((product) => (
                 <ExploreProductCard key={product._id} product={product} />
               ))}
             </div>
@@ -723,13 +706,9 @@ export function ExploreCatalog({
 }
 
 function ExploreProductCard({ product }: { product: Product }) {
-  const [imageError, setImageError] = useState(false);
+  const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const validThumbnail = isValidImageUrl(product.thumbnail) ? product.thumbnail : null;
-  const showImage = Boolean(validThumbnail && !imageError);
-
-  useEffect(() => {
-    setImageError(false);
-  }, [product.thumbnail]);
+  const showImage = Boolean(validThumbnail && failedThumbnail !== validThumbnail);
 
   const hasRating = Number(product.averageRating ?? 0) > 0;
   const rating = hasRating ? Number(product.averageRating).toFixed(1) : "New";
@@ -744,7 +723,7 @@ function ExploreProductCard({ product }: { product: Product }) {
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="object-cover transition duration-500 group-hover:scale-105"
-            onError={() => setImageError(true)}
+            onError={() => setFailedThumbnail(validThumbnail)}
           />
         ) : (
           <Image
