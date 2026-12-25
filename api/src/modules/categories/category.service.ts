@@ -43,7 +43,12 @@ const listCategories = async (options: {
 
   const skip = (options.page - 1) * options.limit;
   const [items, total] = await Promise.all([
-    Category.find(filter).sort({ name: 1 }).skip(skip).limit(options.limit).lean(),
+    Category.find(filter)
+      .collation({ locale: "en", strength: 2 })
+      .sort({ name: 1, _id: 1 })
+      .skip(skip)
+      .limit(options.limit)
+      .lean(),
     Category.countDocuments(filter),
   ]);
 

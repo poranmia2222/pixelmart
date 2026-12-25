@@ -139,7 +139,12 @@ export async function getCategories(): Promise<CategoryOption[]> {
     return [];
   }
 
-  return payload.data;
+  return [...payload.data].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, {
+      sensitivity: "base",
+      numeric: true,
+    })
+  );
 }
 
 export async function getProducts(): Promise<Product[]> {
