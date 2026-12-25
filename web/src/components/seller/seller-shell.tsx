@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Bell, CircleDollarSign, LayoutDashboard, Package, PlusCircle, ReceiptText, Star, UserRound } from "lucide-react";
+import { Bell, CircleDollarSign, House, LayoutDashboard, Package, PlusCircle, ReceiptText, Star, UserRound } from "lucide-react";
 
 import { authClient, useSession } from "@/lib/auth-client";
 import { useState } from "react";
@@ -105,6 +105,13 @@ export function SellerShell({ children, title }: { children: React.ReactNode; ti
         <header className="sticky top-0 z-30 flex h-[72px] items-center justify-between border-b border-zinc-200 bg-white/95 px-5 backdrop-blur sm:px-8">
           <h1 className="text-lg font-semibold">{title}</h1>
           <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50"
+            >
+              <House className="size-4" />
+              <span className="hidden sm:inline">Back to Home</span>
+            </Link>
             <button className="grid size-9 place-items-center rounded-full border border-zinc-200" aria-label="Notifications"><Bell className="size-4" /></button>
             {user?.image ? (
               // eslint-disable-next-line @next/next/no-img-element

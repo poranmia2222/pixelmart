@@ -37,6 +37,9 @@ export function ReviewCard({
                 {review.reviewerName}
               </span>
               <StarRating value={review.rating} size="sm" />
+              <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                Verified purchaser
+              </span>
               {review.moderationStatus === "hidden" ? (
                 <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-950 dark:text-amber-300">
                   Hidden

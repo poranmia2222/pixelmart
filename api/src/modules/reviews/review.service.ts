@@ -227,7 +227,7 @@ const assertEligiblePurchase = async (
   if (session) productQuery.session(session);
   const product = await productQuery;
   if (!product) throw notFound("Product is not available for review");
-  if (product.sellerId === buyerId) {
+  if (String(product.sellerId) === buyerId) {
     throw forbidden("You cannot review your own product", "OWN_PRODUCT");
   }
 
@@ -358,6 +358,11 @@ export const reviewService = {
           "REVIEW_MODERATED"
         );
       }
+      await assertEligiblePurchase(
+        buyerId,
+        String(existing.productId),
+        session
+      );
 
       const updateQuery = Review.findOneAndUpdate(
         {
@@ -395,6 +400,11 @@ export const reviewService = {
           "REVIEW_MODERATED"
         );
       }
+      await assertEligiblePurchase(
+        buyerId,
+        String(existing.productId),
+        session
+      );
 
       await Review.deleteOne({ _id: reviewId }, { session: session ?? undefined });
       const stats = await syncProductRating(String(existing.productId), session);

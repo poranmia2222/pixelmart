@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 import { ArrowUpRight, Star } from "lucide-react";
 
 import {
@@ -18,6 +19,7 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product }: ProductCardProps) {
+  const reduceMotion = useReducedMotion();
   const [failedThumbnail, setFailedThumbnail] = useState<string | null>(null);
   const validThumbnail = isValidImageUrl(product.thumbnail) ? product.thumbnail : null;
 
@@ -26,7 +28,11 @@ export function ProductCard({ product }: ProductCardProps) {
   const sales = Number(product.totalSales ?? 0) > 0 ? `(${product.totalSales})` : "";
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white transition duration-300 hover:-translate-y-1 hover:border-zinc-300 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700">
+    <motion.article
+      whileHover={reduceMotion ? undefined : { y: -4 }}
+      transition={{ duration: 0.2, ease: "easeOut" }}
+      className="group flex flex-col overflow-hidden rounded-2xl border border-zinc-200 bg-white shadow-sm transition-[border-color,box-shadow] duration-300 hover:border-zinc-300 hover:shadow-xl dark:border-zinc-800 dark:bg-zinc-950 dark:hover:border-zinc-700"
+    >
       <div className="relative aspect-[4/3] overflow-hidden bg-zinc-100 dark:bg-zinc-900">
         {validThumbnail && failedThumbnail !== validThumbnail ? (
           <Image
@@ -84,6 +90,6 @@ export function ProductCard({ product }: ProductCardProps) {
           </Link>
         </div>
       </div>
-    </article>
+    </motion.article>
   );
 }

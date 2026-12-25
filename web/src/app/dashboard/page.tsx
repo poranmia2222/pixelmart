@@ -63,11 +63,16 @@ export default function DashboardPage() {
 
   return (
     <main className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-10">
-      <div>
-        <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
-          Manage your PixelMart account and Phase 6 order activity.
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
+            Manage your PixelMart account and Phase 6 order activity.
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <Link href="/">Back to Home</Link>
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

@@ -1,3 +1,6 @@
+"use client";
+
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -63,9 +66,18 @@ const TESTIMONIALS = [
 ];
 
 export function InfoSections() {
+  const reduceMotion = useReducedMotion();
+
   return (
     <>
-      <section id="why" className="mx-auto max-w-6xl px-6 py-20">
+      <motion.section
+        id="why"
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="mx-auto max-w-6xl px-6 py-20"
+      >
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
           Why PixelMart
         </p>
@@ -82,8 +94,10 @@ export function InfoSections() {
 
           <div className="grid gap-6 sm:grid-cols-2">
             {WHY_ITEMS.map(({ icon: Icon, title, body }) => (
-              <article
+              <motion.article
                 key={title}
+                whileHover={reduceMotion ? undefined : { y: -3 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
                 className="rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <div className="flex size-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300">
@@ -95,14 +109,18 @@ export function InfoSections() {
                 <p className="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
                   {body}
                 </p>
-              </article>
+              </motion.article>
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section
+      <motion.section
         id="how"
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
         className="border-y border-zinc-200 bg-zinc-50/70 py-20 dark:border-zinc-800 dark:bg-zinc-950/50"
       >
         <div className="mx-auto max-w-6xl px-6">
@@ -115,8 +133,10 @@ export function InfoSections() {
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {HOW_IT_WORKS.map(({ icon: Icon, title, body }, index) => (
-              <article
+              <motion.article
                 key={title}
+                whileHover={reduceMotion ? undefined : { y: -3 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
                 className="relative rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950"
               >
                 <span className="absolute right-6 top-5 text-4xl font-semibold text-zinc-100 dark:text-zinc-900">
@@ -131,13 +151,19 @@ export function InfoSections() {
                 <p className="mt-2 text-sm leading-6 text-zinc-500 dark:text-zinc-400">
                   {body}
                 </p>
-              </article>
+              </motion.article>
             ))}
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section className="mx-auto max-w-6xl px-6 py-20">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="mx-auto max-w-6xl px-6 py-20"
+      >
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
           Trusted by product teams
         </p>
@@ -147,8 +173,10 @@ export function InfoSections() {
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
           {TESTIMONIALS.map((testimonial) => (
-            <figure
+            <motion.figure
               key={testimonial.name}
+              whileHover={reduceMotion ? undefined : { y: -3 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
               className="flex h-full flex-col rounded-2xl border border-zinc-200 bg-white p-6 dark:border-zinc-800 dark:bg-zinc-950"
             >
               <Quote className="size-6 text-indigo-500" />
@@ -163,12 +191,18 @@ export function InfoSections() {
                   {testimonial.role}
                 </p>
               </figcaption>
-            </figure>
+            </motion.figure>
           ))}
         </div>
-      </section>
+      </motion.section>
 
-      <section className="mx-auto max-w-6xl px-6 pb-20">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="mx-auto max-w-6xl px-6 pb-20"
+      >
         <div className="relative overflow-hidden rounded-3xl bg-zinc-950 px-8 py-12 text-white dark:bg-zinc-900 sm:px-12">
           <div className="pointer-events-none absolute -right-20 -top-20 size-72 rounded-full bg-indigo-500/30 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 left-1/3 size-72 rounded-full bg-fuchsia-500/20 blur-3xl" />
@@ -204,7 +238,7 @@ export function InfoSections() {
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
     </>
   );
 }

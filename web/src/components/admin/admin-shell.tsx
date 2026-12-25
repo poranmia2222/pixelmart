@@ -6,6 +6,7 @@ import { useEffect } from "react";
 import {
   Boxes,
   ClipboardCheck,
+  House,
   LayoutDashboard,
   PackageCheck,
   ReceiptText,
@@ -85,9 +86,18 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <span className="text-sm font-medium">
             {NAV_ITEMS.find((item) => item.href !== "/admin" && pathname.startsWith(item.href))?.label ?? "Overview"}
           </span>
-          <div className="text-right text-xs">
-            <p className="font-medium">{user?.name ?? "Admin"}</p>
-            <p className="text-zinc-500">{user?.email}</p>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-zinc-200 px-3 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-800 dark:text-zinc-300 dark:hover:bg-zinc-900"
+            >
+              <House className="size-4" />
+              <span className="hidden sm:inline">Back to Home</span>
+            </Link>
+            <div className="text-right text-xs">
+              <p className="font-medium">{user?.name ?? "Admin"}</p>
+              <p className="text-zinc-500">{user?.email}</p>
+            </div>
           </div>
         </header>
         <nav className="flex overflow-x-auto border-b border-zinc-200 bg-white px-3 md:hidden dark:border-zinc-800 dark:bg-zinc-950">

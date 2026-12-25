@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -54,6 +55,7 @@ export function MarketplaceShowcase({
   products,
   loadError = false,
 }: MarketplaceShowcaseProps) {
+  const reduceMotion = useReducedMotion();
   const [query, setQuery] = useState("");
   const [activeChip, setActiveChip] = useState<string | null>(null);
 
@@ -111,7 +113,12 @@ export function MarketplaceShowcase({
 
   return (
     <>
-      <section className="relative overflow-hidden border-b border-zinc-200 bg-gradient-to-b from-white via-white to-zinc-50 dark:border-zinc-800 dark:from-black dark:via-black dark:to-zinc-950">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 18 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="relative overflow-hidden border-b border-zinc-200 bg-gradient-to-b from-white via-white to-zinc-50 dark:border-zinc-800 dark:from-black dark:via-black dark:to-zinc-950"
+      >
         <div className="pointer-events-none absolute -left-24 top-24 size-72 rounded-full bg-indigo-200/40 blur-3xl dark:bg-indigo-900/20" />
         <div className="pointer-events-none absolute -right-20 bottom-0 size-80 rounded-full bg-fuchsia-200/40 blur-3xl dark:bg-fuchsia-900/20" />
 
@@ -151,21 +158,25 @@ export function MarketplaceShowcase({
                   className="h-11 w-full bg-transparent text-sm text-zinc-900 outline-none placeholder:text-zinc-400 dark:text-zinc-100"
                 />
               </div>
-              <button
+              <motion.button
                 type="submit"
+                whileHover={reduceMotion ? undefined : { y: -1 }}
+                whileTap={reduceMotion ? undefined : { scale: 0.98 }}
                 className="h-11 shrink-0 rounded-xl bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-950 dark:hover:bg-white"
               >
                 Search Assets
-              </button>
+              </motion.button>
             </form>
 
             <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
               <span className="text-zinc-400">Popular:</span>
               {POPULAR_SEARCHES.map((chip) => (
-                <button
+                <motion.button
                   key={chip.label}
                   type="button"
                   onClick={() => handleChip(chip.label)}
+                  whileHover={reduceMotion ? undefined : { y: -1 }}
+                  whileTap={reduceMotion ? undefined : { scale: 0.97 }}
                   className={`rounded-full border px-3 py-1.5 text-xs font-medium transition ${
                     activeChip === chip.label
                       ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200"
@@ -173,7 +184,7 @@ export function MarketplaceShowcase({
                   }`}
                 >
                   {chip.label}
-                </button>
+                </motion.button>
               ))}
             </div>
           </div>
@@ -216,9 +227,16 @@ export function MarketplaceShowcase({
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
 
-      <section id="featured" className="mx-auto max-w-6xl px-6 py-20">
+      <motion.section
+        id="featured"
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="mx-auto max-w-6xl px-6 py-20"
+      >
         <div className="mb-9 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-500">
@@ -269,9 +287,15 @@ export function MarketplaceShowcase({
             </button>
           </div>
         )}
-      </section>
+      </motion.section>
 
-      <section className="border-y border-zinc-200 bg-zinc-50/70 py-20 dark:border-zinc-800 dark:bg-zinc-950/50">
+      <motion.section
+        initial={reduceMotion ? false : { opacity: 0, y: 24 }}
+        whileInView={{ opacity: 1, y: 0 }}
+        viewport={{ once: true, amount: 0.12 }}
+        transition={{ duration: 0.55, ease: "easeOut" }}
+        className="border-y border-zinc-200 bg-zinc-50/70 py-20 dark:border-zinc-800 dark:bg-zinc-950/50"
+      >
         <div className="mx-auto grid max-w-6xl gap-12 px-6 lg:grid-cols-[1.1fr_0.9fr]">
           <div>
             <div className="mb-6 flex items-end justify-between gap-4">
@@ -360,7 +384,7 @@ export function MarketplaceShowcase({
             </div>
           </div>
         </div>
-      </section>
+      </motion.section>
     </>
   );
 }
