@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowRight, Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth-client";
@@ -36,11 +37,10 @@ export function CheckoutButton({ productId, className }: CheckoutButtonProps) {
       }
       window.location.assign(result.checkoutUrl);
     } catch (checkoutError) {
-      setError(
-        checkoutError instanceof Error
-          ? checkoutError.message
-          : "Could not start checkout"
-      );
+      const message =
+        checkoutError instanceof Error ? checkoutError.message : "Could not start checkout";
+      setError(message);
+      toast.error(message);
       setIsLoading(false);
     }
   };

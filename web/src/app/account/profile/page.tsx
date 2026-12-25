@@ -3,6 +3,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
 import {
   Bell,
   Boxes,
@@ -141,8 +142,13 @@ export default function SharedProfilePage() {
       bio: draft.bio,
     });
     setSaving(false);
-    if (result.error) setNotice(result.error.message || "Could not save profile.");
-    else setNotice("Profile changes saved.");
+    if (result.error) {
+      setNotice(result.error.message || "Could not save profile.");
+      toast.error(result.error.message || "Could not save profile.");
+    } else {
+      setNotice("Profile changes saved.");
+      toast.success("Profile changes saved.");
+    }
   };
 
   const updateImage = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -150,20 +156,31 @@ export default function SharedProfilePage() {
     if (!file) return;
     if (file.size > 2 * 1024 * 1024) {
       setNotice("Please choose an image smaller than 2 MB.");
+      toast.error("Please choose an image smaller than 2 MB.");
       return;
     }
     try {
       const { url } = await uploadPublicImage(file);
       const result = await updateProfile({ image: url });
       setNotice(result.error ? result.error.message : "Profile photo updated.");
+      if (result.error) toast.error(result.error.message);
+      else toast.success("Profile photo updated.");
     } catch (uploadError) {
-      setNotice(uploadError instanceof Error ? uploadError.message : "Could not update photo.");
+      const message = uploadError instanceof Error ? uploadError.message : "Could not update photo.";
+      setNotice(message);
+      toast.error(message);
     }
   };
 
   const removeImage = async () => {
     const result = await updateProfile({ image: null });
-    setNotice(result.error ? "Could not remove photo." : "Profile photo removed.");
+    if (result.error) {
+      setNotice("Could not remove photo.");
+      toast.error("Could not remove photo.");
+    } else {
+      setNotice("Profile photo removed.");
+      toast.success("Profile photo removed.");
+    }
   };
 
   const changePassword = async (event: FormEvent) => {
@@ -171,10 +188,12 @@ export default function SharedProfilePage() {
     setNotice("");
     if (passwords.next !== passwords.confirm) {
       setNotice("New passwords do not match.");
+      toast.error("New passwords do not match.");
       return;
     }
     if (passwords.next.length < 8) {
       setNotice("New password must be at least 8 characters.");
+      toast.error("New password must be at least 8 characters.");
       return;
     }
     setSaving(true);
@@ -183,10 +202,14 @@ export default function SharedProfilePage() {
       newPassword: passwords.next,
     });
     setSaving(false);
-    if (result.error) setNotice(result.error.message || "Could not change password.");
-    else {
+    if (result.error) {
+      const message = result.error.message || "Could not change password.";
+      setNotice(message);
+      toast.error(message);
+    } else {
       setPasswords({ current: "", next: "", confirm: "" });
       setNotice("Password changed.");
+      toast.success("Password changed.");
     }
   };
 

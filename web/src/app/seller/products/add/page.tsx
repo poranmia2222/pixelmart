@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 import {
   ArrowLeft,
   CheckCircle2,
@@ -104,8 +105,11 @@ export default function AddSellerProductPage() {
         tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       });
       setNotice("Product submitted for review.");
+      toast.success("Product submitted for review.");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save product");
+      const message = saveError instanceof Error ? saveError.message : "Could not save product";
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }

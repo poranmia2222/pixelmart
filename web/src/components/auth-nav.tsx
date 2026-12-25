@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
+import { toast } from "react-toastify";
 import { signOut, useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 
@@ -33,14 +34,19 @@ export function AuthNav() {
   }
 
   const handleSignOut = async () => {
-    await signOut({
-      fetchOptions: {
-        onSuccess: () => {
-          router.push("/login");
-          router.refresh();
+    try {
+      await signOut({
+        fetchOptions: {
+          onSuccess: () => {
+            toast.success("Signed out successfully.");
+            router.push("/login");
+            router.refresh();
+          },
         },
-      },
-    });
+      });
+    } catch {
+      toast.error("Could not sign out. Please try again.");
+    }
   };
 
   return (

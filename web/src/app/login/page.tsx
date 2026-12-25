@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { authClient, signIn } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -32,7 +33,9 @@ export default function LoginPage() {
     setNotice(null);
 
     if (!email.trim() || !password) {
-      setError("Email and password are required.");
+      const message = "Email and password are required.";
+      setError(message);
+      toast.error(message);
       return;
     }
 
@@ -51,7 +54,9 @@ export default function LoginPage() {
       });
 
       if (result.error) {
-        setError(result.error.message || "Invalid email or password.");
+        const message = result.error.message || "Invalid email or password.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
@@ -60,15 +65,19 @@ export default function LoginPage() {
         fetchOptions: { credentials: "include" },
       });
       if (!sessionResult.data?.user) {
-        setError(
-          "Sign-in succeeded, but the browser did not establish a usable session. Check the API cookie and cross-origin configuration."
-        );
+        const message =
+          "Sign-in succeeded, but the browser did not establish a usable session. Check the API cookie and cross-origin configuration.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
+      toast.success("Signed in successfully.");
       window.location.assign(redirectTo);
     } catch {
-      setError("Sign in failed. Please try again.");
+      const message = "Sign in failed. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }
@@ -88,9 +97,12 @@ export default function LoginPage() {
           <div className="mt-8 space-y-6">
             <GoogleButton
               onClick={() =>
-                setNotice(
-                  "Google sign-in is not configured for this deployment yet. Use email instead."
-                )
+                {
+                  const message =
+                    "Google sign-in is not configured for this deployment yet. Use email instead.";
+                  setNotice(message);
+                  toast.info(message);
+                }
               }
             />
 

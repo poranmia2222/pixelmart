@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ChangeEvent } from "react";
 import { ArrowRight, Check, Eye, EyeOff, Upload } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { authClient, signUp } from "@/lib/auth-client";
 import { uploadPublicImage } from "@/lib/products";
@@ -95,7 +96,9 @@ export default function RegisterPage() {
       });
 
       if (result.error) {
-        setError(result.error.message || "Registration failed. Please try again.");
+        const message = result.error.message || "Registration failed. Please try again.";
+        setError(message);
+        toast.error(message);
         return;
       }
 
@@ -104,14 +107,20 @@ export default function RegisterPage() {
           const uploaded = await uploadPublicImage(photo);
           await authClient.updateUser({ image: uploaded.url });
         } catch {
-          setNotice("Account created, but your profile photo could not be uploaded. You can add it later in Profile Settings.");
+          const message =
+            "Account created, but your profile photo could not be uploaded. You can add it later in Profile Settings.";
+          setNotice(message);
+          toast.warning(message);
         }
       }
 
+      toast.success("Account created successfully.");
       router.push("/dashboard");
       router.refresh();
     } catch {
-      setError("Registration failed. Please try again.");
+      const message = "Registration failed. Please try again.";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsLoading(false);
     }

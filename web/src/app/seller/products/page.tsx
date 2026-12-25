@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Plus, Search } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { SellerShell } from "@/components/seller/seller-shell";
 import { archiveSellerProduct, getSellerProducts, type Product } from "@/lib/products";
@@ -38,9 +39,13 @@ export default function SellerProductsPage() {
     if (!confirm(`Archive "${product.name}"?`)) return;
     try {
       await archiveSellerProduct(product._id);
+      toast.success("Product deleted successfully.");
       load();
     } catch (archiveError) {
-      setError(archiveError instanceof Error ? archiveError.message : "Could not archive product");
+      const message =
+        archiveError instanceof Error ? archiveError.message : "Could not archive product";
+      setError(message);
+      toast.error(message);
     }
   };
 

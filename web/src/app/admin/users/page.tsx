@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -85,10 +86,14 @@ export default function AdminUsersPage() {
       if (!response.ok || !payload.success) {
         throw new Error(payload.message || "Could not update user status");
       }
-      setNotice(`${user.name || user.email || "User"} ${nextBlocked ? "blocked" : "unblocked"}.`);
+      const message = `${user.name || user.email || "User"} ${nextBlocked ? "blocked" : "unblocked"}.`;
+      setNotice(message);
+      toast.success(message);
       await load();
     } catch (updateError) {
-      setError(updateError instanceof Error ? updateError.message : "Could not update user status");
+      const message = updateError instanceof Error ? updateError.message : "Could not update user status";
+      setError(message);
+      toast.error(message);
     } finally {
       setBusyId(null);
     }

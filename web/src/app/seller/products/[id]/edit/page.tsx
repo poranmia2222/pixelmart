@@ -4,6 +4,7 @@ import { use, useEffect, useState } from "react";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { SellerShell } from "@/components/seller/seller-shell";
 import { getSellerProduct, saveSellerProduct } from "@/lib/products";
@@ -54,8 +55,11 @@ function EditSellerProduct({ params }: { params: Promise<{ id: string }> }) {
         tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       }, id);
       setNotice("Product changes saved.");
+      toast.success("Product changes saved.");
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save changes");
+      const message = saveError instanceof Error ? saveError.message : "Could not save changes";
+      setError(message);
+      toast.error(message);
     } finally {
       setSaving(false);
     }

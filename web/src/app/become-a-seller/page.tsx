@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Check, Circle, Clock, Sparkles } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { useSession } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
@@ -132,8 +133,12 @@ export default function BecomeSellerPage() {
         throw new Error(payload.message || "Could not submit seller application");
       }
       setApplication(payload.data);
+      toast.success("Seller application submitted.");
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not submit seller application");
+      const message =
+        submitError instanceof Error ? submitError.message : "Could not submit seller application";
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }

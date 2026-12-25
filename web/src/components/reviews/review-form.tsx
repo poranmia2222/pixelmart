@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { StarRating } from "@/components/reviews/star-rating";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -61,9 +62,12 @@ export function ReviewForm({
         setRating(0);
         setComment("");
       }
+      toast.success(isEdit ? "Review updated." : "Review submitted.");
       onSaved();
     } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Could not save review");
+      const message = submitError instanceof Error ? submitError.message : "Could not save review";
+      setError(message);
+      toast.error(message);
     } finally {
       setIsSaving(false);
     }
