@@ -1,29 +1,8 @@
-import type { NextFunction, Request, Response } from "express";
-
-type UserRole = "buyer" | "seller" | "admin";
-
-const requireRole = (...roles: UserRole[]) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.authUser) {
-      res.status(401).json({
-        success: false,
-        message: "Authentication required",
-        code: "UNAUTHORIZED",
-      });
-      return;
-    }
-
-    if (!roles.includes(req.authUser.role as UserRole)) {
-      res.status(403).json({
-        success: false,
-        message: "You do not have permission to access this resource",
-        code: "FORBIDDEN",
-      });
-      return;
-    }
-
-    next();
-  };
-};
-
-export default requireRole;
+export {
+  default,
+  requireRole,
+  verifyRole,
+  verifyAdmin,
+  verifySeller,
+  verifyBuyer,
+} from "./verifyRole.js";

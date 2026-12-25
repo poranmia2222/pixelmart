@@ -63,9 +63,16 @@ const recommendationRateLimit = rateLimit({
   scope: "recommendations",
 });
 
+const chatRateLimit = rateLimit({
+  windowMs: 60 * 1000,
+  max: 20,
+  scope: "chat",
+});
+
 export {
   securityHeaders,
   authRateLimit,
   uploadRateLimit,
   recommendationRateLimit,
+  chatRateLimit,
 };

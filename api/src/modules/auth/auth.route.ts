@@ -1,11 +1,11 @@
 import { Router } from "express";
-import requireAuth from "../../middlewares/requireAuth.js";
+import verifyToken from "../../middlewares/verifyToken.js";
 import requireNotBlocked from "../../middlewares/requireNotBlocked.js";
-import requireRole from "../../middlewares/requireRole.js";
+import { verifyAdmin, verifyRole } from "../../middlewares/verifyRole.js";
 
 const router = Router();
 
-router.get("/me", requireAuth, requireNotBlocked, (req, res) => {
+router.get("/me", verifyToken, requireNotBlocked, (req, res) => {
   res.status(200).json({
     success: true,
     data: {
@@ -17,9 +17,9 @@ router.get("/me", requireAuth, requireNotBlocked, (req, res) => {
 
 router.get(
   "/admin/ping",
-  requireAuth,
+  verifyToken,
   requireNotBlocked,
-  requireRole("admin"),
+  verifyAdmin,
   (_req, res) => {
     res.status(200).json({
       success: true,
@@ -30,9 +30,9 @@ router.get(
 
 router.get(
   "/buyer/ping",
-  requireAuth,
+  verifyToken,
   requireNotBlocked,
-  requireRole("buyer", "seller", "admin"),
+  verifyRole("buyer", "seller", "admin"),
   (_req, res) => {
     res.status(200).json({
       success: true,

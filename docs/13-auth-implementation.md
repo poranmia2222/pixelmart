@@ -45,9 +45,28 @@ Better Auth `user.additionalFields`:
 
 ## Session & authorization middleware
 
-- `api/src/middlewares/requireAuth.ts` verifies session using `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`.
+- `api/src/middlewares/verifyToken.ts` (`requireAuth.ts` remains a compatibility re-export) verifies the Better Auth session using `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`. Better Auth uses secure session cookies (and can accept supported bearer/session credentials); this backend does not independently decode a JWT or trust a client-supplied identity.
+- `api/src/middlewares/verifyRole.ts` provides reusable role middleware. `verifyAdmin`, `verifySeller`, and `verifyBuyer` are available as named exports; `verifyAdmin.ts`, `verifySeller.ts`, and `verifyBuyer.ts` provide direct default imports. `requireRole.ts` remains a compatibility re-export.
+- The Express backend never accepts `userId` or `role` from request bodies/queries as authentication. Identity and role come only from the canonical Better Auth session/user returned by `getSession` and are assigned to `req.authUser`/`req.authSession`.
 - `api/src/middlewares/requireNotBlocked.ts` denies blocked users.
-- `api/src/middlewares/requireRole.ts` enforces role access.
+- Protected route chains should use `verifyToken` (or `requireAuth`) before role middleware and ownership checks.
+
+### Request and response behavior
+
+- Missing, invalid, or expired Better Auth sessions return `401 INVALID_OR_EXPIRED_SESSION`.
+- Authenticated users without the required role return `403 FORBIDDEN`.
+- Blocked authenticated users return `403 ACCOUNT_BLOCKED`.
+- Resource ownership is checked in protected services/controllers against `req.authUser.id` (not request body/query user identifiers). For example, buyers may update/delete only their own reviews, sellers may modify only products/orders belonging to their seller account, and users cannot review their own product.
+
+### Express verification flow
+
+1. Better Auth sets/validates an HTTP-only session cookie through `/api/auth/*`.
+2. `verifyToken` converts Express Node headers with `fromNodeHeaders` and calls the canonical Better Auth `getSession` API.
+3. Better Auth resolves and validates the session, loads the canonical user, and applies configured session expiry/cookie-cache behavior.
+4. `verifyToken` places only the server-verified session and user on `req.authSession` and `req.authUser`.
+5. Role middleware compares `req.authUser.role`; controller/service ownership logic compares resource ownership with `req.authUser.id`.
+
+Better Auth session expiry and invalidation are handled by Better Auth. Missing or invalid sessions are indistinguishable at this middleware boundary and return 401; infrastructure/auth service failures are passed to Express error handling rather than being converted to authentication failures.
 
 Protected test endpoints:
 

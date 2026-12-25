@@ -23,6 +23,7 @@ import {
   RecommendationsRoutes,
 } from "../modules/recommendations/recommendation.route.js";
 import { UploadRoutes } from "../modules/uploads/upload.route.js";
+import { ChatRoutes } from "../modules/chat/chat.route.js";
 
 const router = Router();
 
@@ -90,6 +91,10 @@ const moduleRoutes = [
   {
     path: "/uploads",
     route: UploadRoutes,
+  },
+  {
+    path: "/chat",
+    route: ChatRoutes,
   },
 ];
 

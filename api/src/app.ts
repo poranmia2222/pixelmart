@@ -9,6 +9,7 @@ import globalErrorHandler from "./middlewares/globalErrorHandler.js";
 import notFound from "./middlewares/notFound.js";
 import {
   authRateLimit,
+  chatRateLimit,
   recommendationRateLimit,
   securityHeaders,
   uploadRateLimit,
@@ -34,6 +35,8 @@ app.use("/api/v1/uploads", uploadRateLimit);
 app.use("/api/uploads", uploadRateLimit);
 app.use("/api/v1/recommendations", recommendationRateLimit);
 app.use("/api/recommendations", recommendationRateLimit);
+app.use("/api/v1/chat", chatRateLimit);
+app.use("/api/chat", chatRateLimit);
 
 // Stripe signature verification requires the exact raw request body.
 // These routes must be registered before the JSON body parser.

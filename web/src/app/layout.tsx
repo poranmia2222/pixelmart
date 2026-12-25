@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthNav } from "@/components/auth-nav";
+import { SupportChat } from "@/components/chat/support-chat";
 import { ToastProvider } from "@/components/toast-provider";
 
 const geistSans = Geist({
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <ToastProvider />
         <div className="flex-1">{children}</div>
+        <SupportChat />
       </body>
     </html>
   );

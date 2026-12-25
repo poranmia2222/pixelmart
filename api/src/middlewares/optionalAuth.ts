@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 
-import { getAuthContext } from "./requireAuth.js";
+import { getAuthContext } from "./verifyToken.js";
 
 const optionalAuth = async (req: Request, _res: Response, next: NextFunction) => {
   try {

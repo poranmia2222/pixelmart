@@ -27,6 +27,7 @@ interface EnvConfig {
   AI_API_KEY: string;
   AI_API_BASE_URL: string;
   AI_MODEL: string;
+  GEMINI_API_KEY: string;
 }
 
 const requiredEnv = (name: string): string => {
@@ -61,6 +62,10 @@ const parseTrustedOrigins = (): string[] => {
     .split(",")
     .map((origin) => origin.trim())
     .filter(Boolean);
+};
+
+export const getGeminiKey = (): string => {
+  return (process.env.GEMINI_API_KEY || "").trim();
 };
 
 const nodeEnv = process.env.NODE_ENV || "development";
@@ -99,6 +104,7 @@ const env: EnvConfig = {
   AI_API_KEY: process.env.AI_API_KEY || "",
   AI_API_BASE_URL: process.env.AI_API_BASE_URL || "https://api.openai.com/v1",
   AI_MODEL: process.env.AI_MODEL || "gpt-4o-mini",
+  GEMINI_API_KEY: getGeminiKey(),
 };
 
 export default env;

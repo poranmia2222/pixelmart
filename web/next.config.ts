@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";
+﻿import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
@@ -20,11 +20,11 @@ const nextConfig: NextConfig = {
       },
       {
         protocol: "https",
-        hostname: "www.satugeqehiru.org.au",
+        hostname: "**",
       },
       {
-        protocol: "https",
-        hostname: "satugeqehiru.org.au",
+        protocol: "http",
+        hostname: "**",
       },
     ],
   },

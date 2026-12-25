@@ -802,6 +802,13 @@ const verifyCheckoutMatchesOrder = (
       "PAYMENT_MISMATCH"
     );
   }
+  if (metadata.buyerId && metadata.buyerId !== order.buyerId) {
+    throw new AppError(
+      "Stripe checkout session buyer metadata does not match order",
+      400,
+      "PAYMENT_MISMATCH"
+    );
+  }
   if (
     typeof checkoutSession.amount_total !== "number" ||
     checkoutSession.amount_total !== order.totalAmount
