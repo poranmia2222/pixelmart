@@ -1,5 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 import mongoose from "mongoose";
+import { AppError } from "../lib/errors/AppError.js";
 
 type AppErrorLike = Error & {
   statusCode?: number;
@@ -44,7 +45,8 @@ const globalErrorHandler = (
   }
 
   const isProduction = process.env.NODE_ENV === "production";
-  if (statusCode >= 500 && isProduction) {
+  const isOperational = err instanceof AppError;
+  if (statusCode >= 500 && isProduction && !isOperational) {
     message = "Internal server error";
   }
 

@@ -209,6 +209,13 @@ export const chatService = {
       if (msg.includes("timed out")) {
         throw new AppError("The AI assistant took too long to respond. Please try again.", 504, "AI_TIMEOUT");
       }
+      if (msg.includes("no longer available") || msg.includes("NOT_FOUND") || msg.includes("404")) {
+        throw new AppError(
+          "The configured AI model is unavailable. Set GEMINI_MODEL in api/.env to a Gemini model your key can access, then restart the API.",
+          502,
+          "AI_MODEL_UNAVAILABLE"
+        );
+      }
       throw new AppError("The AI assistant is temporarily unavailable. Please try again.", 502, "AI_UNAVAILABLE");
     }
 

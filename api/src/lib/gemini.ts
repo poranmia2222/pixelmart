@@ -1,7 +1,7 @@
 ﻿import { GoogleGenAI } from "@google/genai";
 import env from "../config/env.js";
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-2.0-flash";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
 const REQUEST_TIMEOUT_MS = 20_000;
 
 let client: GoogleGenAI | null = null;
