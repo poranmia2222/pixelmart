@@ -6,9 +6,10 @@ process.env.DATABASE_URL = "mongodb://127.0.0.1:27017/pixelmart-test-mock";
 process.env.BETTER_AUTH_SECRET = "better_auth_test_secret_32_characters_long";
 process.env.DOWNLOAD_TOKEN_SECRET = "";
 process.env.AI_API_KEY = "";
-process.env.IMGBB_API_KEY = "";
+process.env.IMGBB_API_KEY = "test_imgbb_api_key";
 
 let resolveUploadReference: typeof import("../../src/modules/uploads/upload.service.js").resolveUploadReference;
+let uploadService: typeof import("../../src/modules/uploads/upload.service.js").uploadService;
 let createProductSchema: typeof import("../../src/modules/products/product.validation.js").createProductSchema;
 let listProductsQuerySchema: typeof import("../../src/modules/products/product.validation.js").listProductsQuerySchema;
 let recommendationsQuerySchema: typeof import("../../src/modules/recommendations/recommendation.validation.js").recommendationsQuerySchema;
@@ -23,11 +24,46 @@ const makeUploadToken = (payload: Record<string, unknown>, secret = process.env.
 };
 
 beforeAll(async () => {
-  ({ resolveUploadReference } = await import("../../src/modules/uploads/upload.service.js"));
+  ({ resolveUploadReference, uploadService } = await import("../../src/modules/uploads/upload.service.js"));
   ({ createProductSchema, listProductsQuerySchema } = await import("../../src/modules/products/product.validation.js"));
   ({ recommendationsQuerySchema } = await import("../../src/modules/recommendations/recommendation.validation.js"));
   ({ updateOwnProfileSchema, listUsersQuerySchema } = await import("../../src/modules/users/user.validation.js"));
   ({ recommendationService } = await import("../../src/modules/recommendations/recommendation.service.js"));
+});
+
+describe("ImgBB public image uploads", () => {
+  const mockImgBB = (data: Record<string, unknown>) =>
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })
+    );
+
+  it("returns the direct full-size image URL instead of the viewer or thumbnail URL", async () => {
+    const fetchSpy = mockImgBB({
+      url: "https://i.ibb.co/abc123/preview.png",
+      display_url: "https://i.ibb.co/thumb/preview.png",
+      url_viewer: "https://ibb.co/abc123",
+    });
+    try {
+      const result = await uploadService.uploadImageToImgBB(Buffer.from("image-bytes"), "preview.png", "image/png");
+      expect(result.url).toBe("https://i.ibb.co/abc123/preview.png");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("rejects an HTML viewer page when no direct image URL is returned", async () => {
+    const fetchSpy = mockImgBB({ url_viewer: "https://ibb.co/abc123" });
+    try {
+      await expect(
+        uploadService.uploadImageToImgBB(Buffer.from("image-bytes"), "preview.png", "image/png")
+      ).rejects.toThrow("ImgBB did not return a public image URL");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
 });
 
 describe("product creation validation", () => {

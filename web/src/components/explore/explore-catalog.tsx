@@ -722,6 +722,7 @@ function ExploreProductCard({ product }: { product: Product }) {
             alt={product.name}
             fill
             sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+            unoptimized
             className="object-cover transition duration-500 group-hover:scale-105"
             onError={() => setFailedThumbnail(validThumbnail)}
           />

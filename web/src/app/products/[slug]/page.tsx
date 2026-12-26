@@ -11,6 +11,7 @@ import {
   categoryLabel,
   formatPrice,
   getProductBySlug,
+  isValidImageUrl,
   productMeta,
 } from "@/lib/products";
 
@@ -71,12 +72,13 @@ async function ProductDetail({
 
       <div className="mt-8 grid gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="overflow-hidden rounded-3xl border border-zinc-200 bg-zinc-100 dark:border-zinc-800 dark:bg-zinc-900">
-          {product.thumbnail ? (
+          {isValidImageUrl(product.thumbnail) ? (
             <Image
               src={product.thumbnail}
               alt={product.name}
               width={1200}
               height={900}
+              unoptimized
               className="h-full w-full object-cover"
             />
           ) : (

@@ -208,6 +208,41 @@ export async function getRecommendations(
   return payload.success && Array.isArray(payload.data) ? payload.data : [];
 }
 
+function formatApiErrors(errors: unknown): string {
+  const parts: string[] = [];
+  const push = (value: unknown) => {
+    if (typeof value === "string" && value.trim()) parts.push(value.trim());
+  };
+
+  if (Array.isArray(errors)) {
+    for (const detail of errors) {
+      if (typeof detail === "string") {
+        push(detail);
+      } else if (detail && typeof detail === "object") {
+        const entry = detail as { path?: unknown; message?: unknown };
+        const message = typeof entry.message === "string" ? entry.message : "";
+        const path = typeof entry.path === "string" ? entry.path : "";
+        push(path && message ? `${path}: ${message}` : message);
+      }
+    }
+  } else if (errors && typeof errors === "object") {
+    for (const value of Object.values(errors)) {
+      if (typeof value === "string") push(value);
+      else if (Array.isArray(value)) value.forEach(push);
+    }
+  } else {
+    push(errors);
+  }
+
+  return [...new Set(parts)].join("; ").slice(0, 800);
+}
+
+function apiErrorMessage(message: string | undefined, errors: unknown, fallback: string): string {
+  const details = formatApiErrors(errors);
+  const base = message || fallback;
+  return details && !base.includes(details) ? `${base}: ${details}` : base;
+}
+
 export async function uploadPublicImage(file: File): Promise<{ url: string }> {
   const response = await fetch(`${apiUrl}/api/v1/uploads/images`, {
     method: "POST",
@@ -223,9 +258,10 @@ export async function uploadPublicImage(file: File): Promise<{ url: string }> {
     success?: boolean;
     data?: { url: string };
     message?: string;
+    errors?: unknown;
   };
   if (!response.ok || !payload.success || !payload.data?.url) {
-    throw new Error(payload.message || "Could not upload image");
+    throw new Error(apiErrorMessage(payload.message, payload.errors, "Could not upload image"));
   }
   return payload.data;
 }
@@ -250,9 +286,10 @@ export async function uploadProductFile(file: File): Promise<{
     success?: boolean;
     data?: { fileAssetId: string; fileName: string; fileType: string; fileSize: number };
     message?: string;
+    errors?: unknown;
   };
   if (!response.ok || !payload.success || !payload.data?.fileAssetId) {
-    throw new Error(payload.message || "Could not upload digital file");
+    throw new Error(apiErrorMessage(payload.message, payload.errors, "Could not upload digital file"));
   }
   return payload.data;
 }
@@ -306,25 +343,7 @@ export async function saveSellerProduct(
     errors?: unknown;
   };
   if (!response.ok || !payload.success || !payload.data) {
-    const detailMessage =
-      Array.isArray(payload.errors)
-        ? payload.errors
-            .map((detail) => {
-              if (typeof detail === "string") return detail;
-              if (
-                detail &&
-                typeof detail === "object" &&
-                "message" in detail &&
-                typeof detail.message === "string"
-              ) {
-                return detail.message;
-              }
-              return "";
-            })
-            .filter(Boolean)
-            .join(", ")
-        : "";
-    throw new Error(payload.message || detailMessage || "Could not save product");
+    throw new Error(apiErrorMessage(payload.message, payload.errors, "Could not save product"));
   }
   return payload.data;
 }

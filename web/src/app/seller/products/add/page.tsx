@@ -16,6 +16,7 @@ import {
 import { SellerShell } from "@/components/seller/seller-shell";
 import {
   getCategories,
+  isValidImageUrl,
   saveSellerProduct,
   uploadProductFile,
   uploadPublicImage,
@@ -30,6 +31,7 @@ export default function AddSellerProductPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [uploadNotice, setUploadNotice] = useState("");
+  const [imagePreviewBroken, setImagePreviewBroken] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [form, setForm] = useState({
@@ -90,21 +92,64 @@ export default function AddSellerProductPage() {
     event.preventDefault();
     setSaving(true); setError(""); setNotice("");
     try {
+      if (!form.categoryId) throw new Error("Select a product category.");
+
+      const price = Number(form.price);
+      if (!form.price.trim() || !Number.isFinite(price) || price < 0) {
+        throw new Error("Enter a valid price in USD.");
+      }
+      const priceCents = Math.round(price * 100);
+
+      let discountPriceCents: number | undefined;
+      if (form.discountPrice.trim()) {
+        const discountPrice = Number(form.discountPrice);
+        if (!Number.isFinite(discountPrice) || discountPrice < 0) {
+          throw new Error("Enter a valid discount price in USD.");
+        }
+        discountPriceCents = Math.round(discountPrice * 100);
+        if (discountPriceCents >= priceCents) {
+          throw new Error("Discount price must be lower than price.");
+        }
+      }
+
+      const fileSize = Number(form.fileSize);
+      if (!form.fileSize.trim() || !Number.isInteger(fileSize) || fileSize <= 0) {
+        throw new Error("Upload a digital file or enter a valid file size in bytes (whole number greater than 0).");
+      }
+
+      const thumbnail = form.thumbnail.trim();
+      try {
+        const parsedUrl = new URL(thumbnail);
+        if (!/^https?:$/.test(parsedUrl.protocol)) throw new Error();
+      } catch {
+        throw new Error("Enter a valid public http(s) thumbnail URL.");
+      }
+
+      const fileStorageKey = form.fileStorageKey.trim();
+      const fileType = form.fileType.trim();
+      if (!fileStorageKey) throw new Error("Upload a digital file or provide a storage key.");
+      if (!fileType) throw new Error("Enter the digital file type.");
+
+      const tags = form.tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+      if (tags.length > 12 || tags.some((tag) => tag.length > 30)) {
+        throw new Error("Use at most 12 tags, each 30 characters or fewer.");
+      }
+
       await saveSellerProduct({
         categoryId: form.categoryId,
-        name: form.name,
-        shortDescription: form.shortDescription,
-        description: form.description,
-        thumbnail: form.thumbnail,
+        name: form.name.trim(),
+        shortDescription: form.shortDescription.trim(),
+        description: form.description.trim(),
+        thumbnail,
         previewImages: [],
-        fileStorageKey: form.fileStorageKey,
-        fileType: form.fileType,
-        fileSize: Number(form.fileSize),
-        price: Math.round(Number(form.price) * 100),
-        ...(form.discountPrice ? { discountPrice: Math.round(Number(form.discountPrice) * 100) } : {}),
-        tags: form.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        fileStorageKey,
+        fileType,
+        fileSize,
+        price: priceCents,
+        ...(discountPriceCents !== undefined ? { discountPrice: discountPriceCents } : {}),
+        tags,
       });
-      setNotice("Product submitted for review.");
+      setNotice("Product submitted for review. It will appear in the marketplace after admin approval.");
       toast.success("Product submitted for review.");
     } catch (saveError) {
       const message = saveError instanceof Error ? saveError.message : "Could not save product";
@@ -115,7 +160,10 @@ export default function AddSellerProductPage() {
     }
   };
 
-  const set = (key: keyof typeof form, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const set = (key: keyof typeof form, value: string) => {
+    if (key === "thumbnail") setImagePreviewBroken(false);
+    setForm((current) => ({ ...current, [key]: value }));
+  };
 
   return (
     <SellerShell title="Add New Product">
@@ -186,14 +234,39 @@ export default function AddSellerProductPage() {
             </div>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div className="rounded-xl border border-dashed border-violet-200 bg-violet-50/40 p-5 text-center">
-                <ImagePlus className="mx-auto size-6 text-violet-600" />
-                <p className="mt-3 text-sm font-medium text-zinc-900">Preview Image</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-500">PNG, JPG, WebP or GIF · up to 5 MB</p>
+                {isValidImageUrl(form.thumbnail) && !imagePreviewBroken ? (
+                  <div className="space-y-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={form.thumbnail}
+                      alt="Uploaded product preview"
+                      onError={() => setImagePreviewBroken(true)}
+                      className="mx-auto aspect-[4/3] w-full max-w-[240px] rounded-lg border border-violet-100 bg-white object-cover shadow-sm"
+                    />
+                    <p className="text-xs font-medium text-emerald-700">Preview image ready</p>
+                  </div>
+                ) : (
+                  <>
+                    <ImagePlus className="mx-auto size-6 text-violet-600" />
+                    <p className="mt-3 text-sm font-medium text-zinc-900">Preview Image</p>
+                    <p className="mt-1 text-xs leading-5 text-zinc-500">PNG, JPG, WebP or GIF · up to 5 MB</p>
+                  </>
+                )}
+                {imagePreviewBroken ? (
+                  <p className="mt-2 text-xs text-red-600">Preview could not be loaded. Check the URL or upload another image.</p>
+                ) : null}
                 <input ref={imageInputRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(event) => void handleImageUpload(event)} />
-                <button type="button" disabled={uploadingImage} onClick={() => imageInputRef.current?.click()} className="mt-3 inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-60">
-                  {uploadingImage ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
-                  {uploadingImage ? "Uploading..." : "Upload Preview"}
-                </button>
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <button type="button" disabled={uploadingImage} onClick={() => imageInputRef.current?.click()} className="inline-flex items-center gap-2 rounded-lg border border-violet-200 bg-white px-3 py-2 text-xs font-semibold text-violet-700 hover:bg-violet-50 disabled:opacity-60">
+                    {uploadingImage ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
+                    {uploadingImage ? "Uploading..." : form.thumbnail ? "Replace Preview" : "Upload Preview"}
+                  </button>
+                  {form.thumbnail ? (
+                    <button type="button" onClick={() => set("thumbnail", "")} className="rounded-lg px-2 py-2 text-xs font-medium text-zinc-500 hover:text-red-600">
+                      Remove
+                    </button>
+                  ) : null}
+                </div>
               </div>
               <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 p-5 text-center">
                 <FileArchive className="mx-auto size-6 text-emerald-600" />

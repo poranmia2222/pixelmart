@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="300" viewBox="0 0 1200 300" role="img" aria-labelledby="title desc">
+  <title id="title">PixelMart — Multi-Vendor Digital Products Marketplace</title>
+  <desc id="desc">PixelMart brand banner featuring the PM logo and technology pills for Next.js, Express, MongoDB, Stripe, and Gemini AI.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0a14"/>
+      <stop offset="55%" stop-color="#161128"/>
+      <stop offset="100%" stop-color="#221547"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#6d28d9"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#8b5cf6" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#a78bfa" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#8b5cf6" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.35"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1200" height="300" rx="18" fill="url(#bg)"/>
+  <circle cx="1010" cy="90" r="210" fill="url(#glow)"/>
+  <circle cx="170" cy="280" r="170" fill="url(#glow)" opacity="0.5"/>
+
+  <!-- Brand mark -->
+  <rect x="72" y="88" width="88" height="88" rx="22" fill="url(#brand)"/>
+  <rect x="73" y="89" width="86" height="86" rx="21" fill="none" stroke="#c4b5fd" stroke-opacity="0.4"/>
+  <text x="116" y="145" text-anchor="middle" font-family="Segoe UI, Arial, sans-serif" font-size="38" font-weight="800" fill="#ffffff" letter-spacing="-1">PM</text>
+
+  <!-- Wordmark & tagline -->
+  <text x="188" y="145" font-family="Segoe UI, Arial, sans-serif" font-size="56" font-weight="700" fill="#ffffff" letter-spacing="-1.5">PixelMart</text>
+  <text x="190" y="186" font-family="Segoe UI, Arial, sans-serif" font-size="20" font-weight="400" fill="#c4b5fd">Multi-vendor marketplace for crafted digital assets</text>
+
+  <!-- Technology pills -->
+  <g font-family="Segoe UI, Arial, sans-serif" font-size="15" font-weight="600" text-anchor="middle">
+    <rect x="760" y="96" width="118" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <text x="819" y="119" fill="#e9d5ff">Next.js 16</text>
+
+    <rect x="892" y="96" width="116" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <text x="950" y="119" fill="#e9d5ff">Express 5</text>
+
+    <rect x="1022" y="96" width="114" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <text x="1079" y="119" fill="#e9d5ff">MongoDB</text>
+
+    <rect x="760" y="146" width="118" height="36" rx="18" fill="#ffffff" fill-opacity="0.08" stroke="#a78bfa" stroke-opacity="0.35"/>
+    <text x="819" y="169" fill="#e9d5ff">Stripe</text>
+
+    <rect x="892" y="146" width="244" height="36" rx="18" fill="#7c3aed" fill-opacity="0.3" stroke="#a78bfa" stroke-opacity="0.55"/>
+    <text x="1014" y="169" fill="#ffffff">Gemini AI Support</text>
+  </g>
+
+  <!-- Bottom accent divider -->
+  <rect x="72" y="232" width="1056" height="2" rx="1" fill="url(#accent)"/>
+  <text x="72" y="262" font-family="Segoe UI, Arial, sans-serif" font-size="14" fill="#a5a0bd">Secure checkout  ·  Role-based dashboards  ·  Private digital downloads  ·  AI-powered support</text>
+</svg>

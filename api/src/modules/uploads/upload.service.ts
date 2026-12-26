@@ -51,6 +51,17 @@ const safeFileName = (name: string): string =>
     ?.replace(/[^a-zA-Z0-9._-]/g, "_")
     .slice(0, 100) || "asset";
 
+const isDirectImageUrl = (value: string): boolean => {
+  try {
+    const parsed = new URL(value);
+    if (!/^https?:$/.test(parsed.protocol)) return false;
+    // ibb.co hosts the HTML viewer page; direct images live on i.ibb.co.
+    return !/^(www\.)?ibb\.co$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+};
+
 const uploadImageToImgBB = async (
   buffer: Buffer,
   fileName: string,
@@ -86,11 +97,14 @@ const uploadImageToImgBB = async (
       data?: { url?: string; display_url?: string };
       error?: { message?: string };
     };
-    const url = payload.data?.display_url || payload.data?.url;
-    if (!payload.success || !url) {
+    // `url` is the direct full-size image; `display_url` can be a smaller variant.
+    // Never return `url_viewer`, which is an HTML page rather than an image.
+    const url = payload.data?.url || payload.data?.display_url;
+    const directUrl = typeof url === "string" ? url.replace("\\/", "/") : "";
+    if (!payload.success || !isDirectImageUrl(directUrl)) {
       throw upstream(payload.error?.message || "ImgBB did not return a public image URL");
     }
-    return { url };
+    return { url: directUrl };
   } catch (error) {
     if (error instanceof AppError) throw error;
     throw upstream("Could not upload image to ImgBB");

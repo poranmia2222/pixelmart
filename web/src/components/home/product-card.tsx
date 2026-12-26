@@ -40,6 +40,7 @@ export function ProductCard({ product }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
+            unoptimized
             className="object-cover transition duration-500 group-hover:scale-105"
             onError={() => setFailedThumbnail(validThumbnail)}
           />
