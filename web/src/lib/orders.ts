@@ -3,6 +3,13 @@ const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080";
 // Must match the maximum `limit` accepted by the backend order list schemas.
 export const MAX_ORDERS_PAGE_LIMIT = 50;
 
+const safeOrderPagination = (page: number, limit: number) => ({
+  page: Number.isFinite(page) ? Math.max(1, Math.floor(page)) : 1,
+  limit: Number.isFinite(limit)
+    ? Math.min(MAX_ORDERS_PAGE_LIMIT, Math.max(1, Math.floor(limit)))
+    : 20,
+});
+
 export interface CheckoutOrder {
   _id: string;
   [key: string]: unknown;
@@ -146,7 +153,8 @@ export async function getMyOrders(
   page = 1,
   limit = 20
 ): Promise<PaginatedOrders> {
-  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const { page: safePage, limit: safeLimit } = safeOrderPagination(page, limit);
+  const query = new URLSearchParams({ page: String(safePage), limit: String(safeLimit) });
   const response = await fetch(`${apiUrl}/api/v1/orders/me?${query.toString()}`, {
     credentials: "include",
     headers: { Accept: "application/json" },
@@ -165,8 +173,8 @@ export async function getMyOrders(
     meta:
       payload.meta ??
       ({
-        page,
-        limit,
+        page: safePage,
+        limit: safeLimit,
         total: payload.data.length,
         totalPages: payload.data.length ? 1 : 0,
       } as PaginatedOrders["meta"]),
@@ -194,7 +202,8 @@ export async function getSellerOrders(
   page = 1,
   limit = 20
 ): Promise<PaginatedOrders> {
-  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const { page: safePage, limit: safeLimit } = safeOrderPagination(page, limit);
+  const query = new URLSearchParams({ page: String(safePage), limit: String(safeLimit) });
   return getPaginatedApiOrders(`/api/v1/seller/orders?${query.toString()}`);
 }
 
@@ -211,7 +220,8 @@ export async function getAdminOrders(
   limit = 20,
   filters: { paymentStatus?: string; status?: string } = {}
 ): Promise<PaginatedOrders & { items: Array<OrderDetail & { buyerId?: string; sellerId?: string }> }> {
-  const query = new URLSearchParams({ page: String(page), limit: String(limit) });
+  const { page: safePage, limit: safeLimit } = safeOrderPagination(page, limit);
+  const query = new URLSearchParams({ page: String(safePage), limit: String(safeLimit) });
   if (filters.paymentStatus) query.set("paymentStatus", filters.paymentStatus);
   if (filters.status) query.set("status", filters.status);
   const response = await fetch(`${apiUrl}/api/v1/admin/orders?${query.toString()}`, {

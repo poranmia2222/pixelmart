@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { BuyerShell } from "@/components/buyer/buyer-shell";
-import { getMyOrders, type OrderDetail } from "@/lib/orders";
+import { getMyOrders, MAX_ORDERS_PAGE_LIMIT, type OrderDetail } from "@/lib/orders";
 
 const money = (amount: number, currency = "usd") =>
   (amount / 100).toLocaleString("en-US", { style: "currency", currency: currency.toUpperCase() });
@@ -17,10 +17,30 @@ export default function BuyerOrderHistoryPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void getMyOrders(1, 100)
-      .then((result) => setOrders(result.items))
-      .catch((loadError) => setError(loadError instanceof Error ? loadError.message : "Could not load order history"))
-      .finally(() => setLoading(false));
+    let active = true;
+    void (async () => {
+      try {
+        const first = await getMyOrders(1, MAX_ORDERS_PAGE_LIMIT);
+        if (!active) return;
+        const all = [...first.items];
+        // Load up to 20 pages (1000 orders) to keep the all-orders history complete
+        // without exceeding the backend's 50-per-page validation limit.
+        const lastPage = Math.min(first.meta.totalPages, 20);
+        for (let page = 2; page <= lastPage; page += 1) {
+          const next = await getMyOrders(page, MAX_ORDERS_PAGE_LIMIT);
+          if (!active) return;
+          all.push(...next.items);
+        }
+        if (active) setOrders(all);
+      } catch (loadError) {
+        if (active) setError(loadError instanceof Error ? loadError.message : "Could not load order history");
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const filtered = useMemo(
