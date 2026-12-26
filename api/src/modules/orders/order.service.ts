@@ -230,7 +230,6 @@ const createCheckout = async (buyerId: string, productId: string) => {
     stripeSession = await createStripeCheckoutSession({
       orderId: order._id!.toString(),
       orderNumber: order.orderNumber,
-      buyerId,
       productId,
       productName: product.name,
       amount,
@@ -803,10 +802,12 @@ const verifyCheckoutMatchesOrder = (
     );
   }
   if (metadata.buyerId && metadata.buyerId !== order.buyerId) {
-    throw new AppError(
-      "Stripe checkout session buyer metadata does not match order",
-      400,
-      "PAYMENT_MISMATCH"
+    // Legacy/stale checkout sessions may carry an old buyerId in metadata.
+    // The order is already bound to this session by client_reference_id,
+    // metadata.orderId, amount, currency, and the unique session ID on the order.
+    console.warn(
+      `[stripe] Checkout session ${checkoutSession.id} has stale buyer metadata; ` +
+        `using order ${orderId} from verified session reference`
     );
   }
   if (

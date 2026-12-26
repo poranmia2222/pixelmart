@@ -17,7 +17,7 @@
 [![Stripe](https://img.shields.io/badge/Stripe-635BFF?style=flat&logo=stripe&logoColor=white)](https://stripe.com/)
 [![Better Auth](https://img.shields.io/badge/Better%20Auth-111827?style=flat&logo=auth0&logoColor=white)](https://www.better-auth.com/)
 [![Google Gemini](https://img.shields.io/badge/Gemini%20AI-4285F4?style=flat&logo=google&logoColor=white)](https://ai.google.dev/)
-[![Tests](https://img.shields.io/badge/Tests-48%2F48%20passing-brightgreen?style=flat)](api/tests)
+[![Tests](https://img.shields.io/badge/Tests-51%2F51%20passing-brightgreen?style=flat)](api/tests)
 [![Deployed on Vercel](https://img.shields.io/badge/Deployed%20on-Vercel-000000?style=flat&logo=vercel&logoColor=white)](https://vercel.com/)
 
 </div>
@@ -281,7 +281,7 @@ All business routes are mounted under `/api/v1` (also aliased at `/api`); Better
 # API
 cd api
 npm run typecheck     # TypeScript check
-npm test              # Vitest — 48/48 tests passing
+npm test              # Vitest — 51/51 tests passing
 npm run build         # Production compile
 
 # Web
@@ -293,7 +293,7 @@ npm run build         # Next.js production build (39 routes)
 
 | Check | Result |
 | :--- | :---: |
-| API typecheck / build / tests | ✅ Pass (48/48) |
+| API typecheck / build / tests | ✅ Pass (51/51) |
 | Web typecheck / lint / build | ✅ Pass (39 routes) |
 | Gemini SDK live response | ✅ Verified with `gemini-3.5-flash-lite` |
 | Secrets scanned in frontend bundles | ✅ No server keys exposed |

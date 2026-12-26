@@ -8,7 +8,6 @@ type StripeConfig = NonNullable<ConstructorParameters<typeof Stripe>[1]>;
 export type CreateStripeCheckoutInput = {
   orderId: string;
   orderNumber: string;
-  buyerId: string;
   productId: string;
   productName: string;
   amount: number;
@@ -53,7 +52,6 @@ export const createStripeCheckoutSession = async (
   const metadata = {
     orderId: input.orderId,
     orderNumber: input.orderNumber,
-    buyerId: input.buyerId,
     productId: input.productId,
   };
 

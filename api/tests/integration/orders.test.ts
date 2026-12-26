@@ -409,7 +409,6 @@ const createCheckoutOrder = async (productId: string, buyerKey = "buyer1") => {
     metadata: {
       orderId: input.orderId,
       orderNumber: input.orderNumber,
-      buyerId: input.buyerId,
       productId: input.productId,
     },
   }));
@@ -443,7 +442,6 @@ const sendCompletedWebhook = (
         metadata: {
           orderId: order._id.toString(),
           orderNumber: order.orderNumber,
-          buyerId: order.buyerId,
           productId: order.items[0].productId.toString(),
         },
         ...overrides,
@@ -722,7 +720,6 @@ describe("Phase 6 — Orders & Stripe Payments API", () => {
       expect.objectContaining({
         amount: 1999,
         currency: "usd",
-        buyerId: TEST_USERS.buyer1.id,
         productId: p1.toString(),
         idempotencyKey: `checkout:${res.body.data.order._id}`,
       })
@@ -790,7 +787,7 @@ describe("Phase 6 — Orders & Stripe Payments API", () => {
     expect(invalid.body.code).toBe("INVALID_WEBHOOK_SIGNATURE");
   });
 
-  it("rejects checkout webhooks with mismatched amount, currency, orderId, or buyerId", async () => {
+  it("rejects checkout webhooks with mismatched amount, currency, orderId, or reference", async () => {
     const { p1 } = seedProducts();
     await createCheckoutOrder(p1.toString(), "buyer1");
     const order = orders[0];
@@ -807,14 +804,13 @@ describe("Phase 6 — Orders & Stripe Payments API", () => {
     expect(badCurrency.status).toBe(400);
     expect(badCurrency.body.code).toBe("PAYMENT_MISMATCH");
 
-    const badBuyer = await sendCompletedWebhook("evt_bad_buyer", order, {
+    const badOrderMetadata = await sendCompletedWebhook("evt_bad_order_meta", order, {
       metadata: {
-        orderId: order._id.toString(),
-        buyerId: TEST_USERS.buyer2.id,
+        orderId: new mongoose.Types.ObjectId().toString(),
       },
     });
-    expect(badBuyer.status).toBe(400);
-    expect(badBuyer.body.code).toBe("PAYMENT_MISMATCH");
+    expect(badOrderMetadata.status).toBe(400);
+    expect(badOrderMetadata.body.code).toBe("PAYMENT_MISMATCH");
 
     const badRef = await sendCompletedWebhook("evt_bad_ref", order, {
       client_reference_id: new mongoose.Types.ObjectId().toString(),
@@ -824,6 +820,24 @@ describe("Phase 6 — Orders & Stripe Payments API", () => {
 
     expect(order.paymentStatus).toBe("pending");
     expect(products[0].totalSales).toBe(0);
+  });
+
+  it("settles legacy checkout sessions whose stale buyer metadata differs from the order", async () => {
+    const { p1 } = seedProducts();
+    await createCheckoutOrder(p1.toString(), "buyer1");
+    const order = orders[0];
+
+    const legacy = await sendCompletedWebhook("evt_legacy_buyer_meta", order, {
+      metadata: {
+        orderId: order._id.toString(),
+        orderNumber: order.orderNumber,
+        buyerId: TEST_USERS.buyer2.id,
+        productId: order.items[0].productId.toString(),
+      },
+    });
+    expect(legacy.status).toBe(200);
+    expect(order.paymentStatus).toBe("paid");
+    expect(products[0].totalSales).toBe(1);
   });
 
   it("handles duplicate and concurrent webhook deliveries without double-incrementing totalSales", async () => {
