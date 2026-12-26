@@ -9,6 +9,7 @@ process.env.AI_API_KEY = "";
 process.env.IMGBB_API_KEY = "";
 
 let resolveUploadReference: typeof import("../../src/modules/uploads/upload.service.js").resolveUploadReference;
+let createProductSchema: typeof import("../../src/modules/products/product.validation.js").createProductSchema;
 let listProductsQuerySchema: typeof import("../../src/modules/products/product.validation.js").listProductsQuerySchema;
 let recommendationsQuerySchema: typeof import("../../src/modules/recommendations/recommendation.validation.js").recommendationsQuerySchema;
 let updateOwnProfileSchema: typeof import("../../src/modules/users/user.validation.js").updateOwnProfileSchema;
@@ -23,10 +24,75 @@ const makeUploadToken = (payload: Record<string, unknown>, secret = process.env.
 
 beforeAll(async () => {
   ({ resolveUploadReference } = await import("../../src/modules/uploads/upload.service.js"));
-  ({ listProductsQuerySchema } = await import("../../src/modules/products/product.validation.js"));
+  ({ createProductSchema, listProductsQuerySchema } = await import("../../src/modules/products/product.validation.js"));
   ({ recommendationsQuerySchema } = await import("../../src/modules/recommendations/recommendation.validation.js"));
   ({ updateOwnProfileSchema, listUsersQuerySchema } = await import("../../src/modules/users/user.validation.js"));
   ({ recommendationService } = await import("../../src/modules/recommendations/recommendation.service.js"));
+});
+
+describe("product creation validation", () => {
+  const sellerId = "65a1b2c3d4e5f60718293a4b";
+  const longName = `${"a".repeat(100)}.zip`;
+  const longUploadToken = makeUploadToken({
+    sellerId,
+    fileStorageKey: `products/${sellerId}/${crypto.randomUUID()}-${longName}`,
+    fileName: longName,
+    fileType: "application/zip",
+    fileSize: 1024000,
+    exp: Date.now() + 60 * 60 * 1000,
+  });
+
+  const validBody = (overrides: Record<string, unknown> = {}) => ({
+    categoryId: "65a1b2c3d4e5f60718293a4c",
+    name: "Nova SaaS Dashboard UI Kit",
+    shortDescription: "A polished dashboard kit",
+    description: "Includes Figma and React source files for your next project.",
+    thumbnail: "https://i.ibb.co/example/preview.png",
+    fileStorageKey: longUploadToken,
+    fileType: "ZIP",
+    fileSize: 1024000,
+    price: 7900,
+    ...overrides,
+  });
+
+  it("accepts a long signed upload reference produced by a real file upload", () => {
+    expect(longUploadToken.length).toBeGreaterThan(500);
+    const parsed = createProductSchema.parse({ body: validBody() });
+    expect(parsed.body.fileStorageKey).toBe(longUploadToken);
+    expect(parsed.body.previewImages).toEqual([]);
+    expect(parsed.body.tags).toEqual([]);
+  });
+
+  it("accepts numeric strings from HTML form input", () => {
+    const parsed = createProductSchema.parse({
+      body: validBody({ price: "7900", discountPrice: "4900", fileSize: "1024000" }),
+    });
+    expect(parsed.body.price).toBe(7900);
+    expect(parsed.body.discountPrice).toBe(4900);
+    expect(parsed.body.fileSize).toBe(1024000);
+  });
+
+  it("reports field-level errors for missing file size and invalid discount prices", () => {
+    const missingSize = createProductSchema.safeParse({ body: validBody({ fileSize: 0 }) });
+    expect(missingSize.success).toBe(false);
+    if (!missingSize.success) {
+      expect(missingSize.error.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: ["body", "fileSize"] }),
+        ])
+      );
+    }
+
+    const badDiscount = createProductSchema.safeParse({ body: validBody({ discountPrice: 7900 }) });
+    expect(badDiscount.success).toBe(false);
+    if (!badDiscount.success) {
+      expect(badDiscount.error.issues).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: ["body", "discountPrice"] }),
+        ])
+      );
+    }
+  });
 });
 
 describe("product catalog filter validation", () => {

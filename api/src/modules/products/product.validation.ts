@@ -35,7 +35,36 @@ const descriptionSchema = z
   .min(10, "Description must be at least 10 characters long")
   .max(5000, "Description must be at most 5000 characters long");
 
-const priceSchema = z.number().int().nonnegative("Price cannot be negative");
+// Signed `upload:` references include the storage key, name, type, size and HMAC
+// signature, so allow enough length for real filenames while keeping a hard bound.
+const fileStorageKeySchema = z
+  .string()
+  .trim()
+  .min(1, "File storage key is required")
+  .max(2048, "File storage key is too long");
+
+const numericInput = (value: unknown): unknown => {
+  if (typeof value === "number") return value;
+  if (typeof value === "string" && value.trim() !== "") return Number(value.trim());
+  return value;
+};
+
+const priceSchema = z.preprocess(
+  numericInput,
+  z
+    .number({ error: "Must be a valid number" })
+    .int("Price must be an integer in cents")
+    .nonnegative("Price cannot be negative")
+);
+
+const fileSizeSchema = z.preprocess(
+  numericInput,
+  z
+    .number({ error: "Must be a valid number" })
+    .int("File size must be an integer number of bytes")
+    .positive("File size must be greater than zero")
+    .max(2 * 1024 * 1024 * 1024, "File size cannot exceed 2 GB")
+);
 
 const tagsSchema = z
   .array(z.string().trim().min(1).max(30))
@@ -49,17 +78,9 @@ const createProductBody = z
     description: descriptionSchema,
     thumbnail: publicUrl,
     previewImages: z.array(publicUrl).max(12).default([]),
-    fileStorageKey: z
-      .string()
-      .trim()
-      .min(1, "File storage key is required")
-      .max(500, "File storage key is too long"),
+    fileStorageKey: fileStorageKeySchema,
     fileType: z.string().trim().min(1).max(100),
-    fileSize: z
-      .number()
-      .int()
-      .positive("File size must be greater than zero")
-      .max(2 * 1024 * 1024 * 1024, "File size cannot exceed 2 GB"),
+    fileSize: fileSizeSchema,
     price: priceSchema,
     discountPrice: priceSchema.optional(),
     tags: tagsSchema.default([]),
@@ -85,9 +106,9 @@ export const updateProductSchema = z.object({
       description: descriptionSchema.optional(),
       thumbnail: publicUrl.optional(),
       previewImages: z.array(publicUrl).max(12).optional(),
-      fileStorageKey: z.string().trim().min(1).max(500).optional(),
+      fileStorageKey: fileStorageKeySchema.optional(),
       fileType: z.string().trim().min(1).max(100).optional(),
-      fileSize: z.number().int().positive().max(2 * 1024 * 1024 * 1024).optional(),
+      fileSize: fileSizeSchema.optional(),
       price: priceSchema.optional(),
       discountPrice: priceSchema.optional(),
       tags: tagsSchema.optional(),

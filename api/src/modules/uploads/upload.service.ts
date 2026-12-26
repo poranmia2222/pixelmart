@@ -207,7 +207,7 @@ const uploadPrivateProductFile = async (
   const fileAssetId = createUploadToken({
     sellerId,
     fileStorageKey: storageKey,
-    fileName: safeFileName(fileName),
+    fileName: safeFileName(fileName).slice(0, 60),
     fileType: normalizedType,
     fileSize: buffer.length,
   });
